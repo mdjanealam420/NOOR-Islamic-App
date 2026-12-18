@@ -11,7 +11,10 @@ import com.example.audio.AudioPlaybackState
 import com.example.data.assets.AsmaNameItem
 import com.example.data.assets.CityOption
 import com.example.data.assets.DuaItem
+import com.example.data.assets.HadithItem
+import com.example.data.assets.HolidayItem
 import com.example.data.assets.SurahItem
+import com.example.data.local.NotificationLogEntity
 import com.example.data.local.NotificationSoundMode
 import com.example.data.local.QuranBookmarkEntity
 import com.example.data.local.SalahRecordEntity
@@ -19,6 +22,7 @@ import com.example.data.local.TasbihHistoryEntity
 import com.example.data.local.TasbihStateEntity
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
+import com.example.data.sync.SyncStatus
 import com.example.domain.prayer.AsrMadhab
 import com.example.domain.prayer.DailyPrayerTimes
 import com.example.domain.prayer.HijriCalendarEngine
@@ -31,6 +35,7 @@ import com.example.domain.qibla.CompassReading
 import com.example.domain.qibla.CompassSensorManager
 import com.example.domain.qibla.QiblaCalculator
 import com.example.i18n.AppLanguage
+import com.example.notifications.AzanPlaybackService
 import com.example.notifications.PrayerAlarmScheduler
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -46,13 +51,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.coroutines.resume
 
 data class PrayerDashboardState(
     val nowMillis: Long,
+    val yesterdayTimes: DailyPrayerTimes,
     val todayTimes: DailyPrayerTimes,
     val tomorrowTimes: DailyPrayerTimes,
     val status: PrayerStatusInfo,
@@ -68,6 +76,7 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
     private val prefsRepo = app.preferencesRepository
     private val contentRepo = app.bundledContentRepository
     private val repo = app.noorRepository
+    private val syncManager = app.dailySyncManager
     val audioManager = app.audioManager
     private val compassManager = CompassSensorManager(application)
 
@@ -77,14 +86,29 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
         UserPreferences()
     )
 
+    val syncStatus: StateFlow<SyncStatus> = syncManager.syncStatus
+
     private val _nowMillis = MutableStateFlow(System.currentTimeMillis())
     val nowMillis: StateFlow<Long> = _nowMillis.asStateFlow()
+
+    private val _cachedDaysVersion = MutableStateFlow(0)
+    private var cachedToday: DailyPrayerTimes? = null
+    private var cachedTomorrow: DailyPrayerTimes? = null
+    private var cachedYesterday: DailyPrayerTimes? = null
+    private var cachedSignature: String = ""
+    private var lastObservedDateKey: String = ""
 
     private val _surahs = MutableStateFlow<List<SurahItem>>(emptyList())
     val surahs: StateFlow<List<SurahItem>> = _surahs.asStateFlow()
 
     private val _duas = MutableStateFlow<List<DuaItem>>(emptyList())
     val duas: StateFlow<List<DuaItem>> = _duas.asStateFlow()
+
+    private val _hadiths = MutableStateFlow<List<HadithItem>>(emptyList())
+    val hadiths: StateFlow<List<HadithItem>> = _hadiths.asStateFlow()
+
+    private val _holidays = MutableStateFlow<List<HolidayItem>>(emptyList())
+    val holidays: StateFlow<List<HolidayItem>> = _holidays.asStateFlow()
 
     private val _asmaNames = MutableStateFlow<List<AsmaNameItem>>(emptyList())
     val asmaNames: StateFlow<List<AsmaNameItem>> = _asmaNames.asStateFlow()
@@ -102,6 +126,18 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val allSalahRecords: StateFlow<List<SalahRecordEntity>> = repo.observeAllSalahRecords().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    val missedSalah: StateFlow<Map<String, Int>> = repo.observeMissedSalah().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyMap()
+    )
+
+    val notificationLogs: StateFlow<List<NotificationLogEntity>> = repo.observeNotificationLogs().stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
         emptyList()
@@ -167,7 +203,11 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
         CompassReading(0f, com.example.domain.qibla.CompassAccuracy.MEDIUM, true)
     )
 
-    val dashboardState: StateFlow<PrayerDashboardState> = combine(prefs, _nowMillis) { p, now ->
+    val dashboardState: StateFlow<PrayerDashboardState> = combine(
+        prefs,
+        _nowMillis,
+        _cachedDaysVersion
+    ) { p, now, _ ->
         computeDashboard(p, now)
     }.stateIn(
         viewModelScope,
@@ -177,25 +217,132 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            _surahs.value = contentRepo.getJuzAmmaSurahs()
-            _duas.value = contentRepo.getDuas()
-            _asmaNames.value = contentRepo.getAsmaUlHusna()
-            _cities.value = contentRepo.getCities()
+            withContext(Dispatchers.IO) {
+                val allS = contentRepo.getAllSurahs()
+                val allD = contentRepo.getDuas()
+                val allH = contentRepo.getDailyHadiths()
+                val allHol = contentRepo.getBangladeshHolidays()
+                val allNames = contentRepo.getAsmaUlHusna()
+                val allCities = contentRepo.getCities()
+                _surahs.value = allS
+                _duas.value = allD
+                _hadiths.value = allH
+                _holidays.value = allHol
+                _asmaNames.value = allNames
+                _cities.value = allCities
+            }
+        }
+        viewModelScope.launch {
+            prefs.collect { p ->
+                loadCachedPrayerWindow(p, System.currentTimeMillis())
+            }
         }
         viewModelScope.launch {
             while (true) {
-                _nowMillis.value = System.currentTimeMillis()
+                val now = System.currentTimeMillis()
+                _nowMillis.value = now
+                val p = prefs.value
+                val todayKey = dateKeyFor(now, p.timezoneId)
+                if (lastObservedDateKey.isNotEmpty() && todayKey != lastObservedDateKey) {
+                    lastObservedDateKey = todayKey
+                    onDayRollover()
+                } else if (lastObservedDateKey.isEmpty()) {
+                    lastObservedDateKey = todayKey
+                }
                 delay(1000L)
             }
         }
     }
 
+    private fun dateKeyFor(millis: Long, timezoneId: String): String {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone(timezoneId)).apply { timeInMillis = millis }
+        return String.format(
+            Locale.ENGLISH,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    private fun onDayRollover() {
+        viewModelScope.launch {
+            syncManager.syncIfNeeded(force = false)
+            loadCachedPrayerWindow(prefs.value, System.currentTimeMillis())
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun onAppForeground() {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            _nowMillis.value = now
+            syncManager.syncIfNeeded(force = false)
+            loadCachedPrayerWindow(prefs.value, now)
+        }
+    }
+
+    fun refreshNow() {
+        viewModelScope.launch {
+            syncManager.syncIfNeeded(force = true)
+            loadCachedPrayerWindow(prefs.value, System.currentTimeMillis())
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    private suspend fun loadCachedPrayerWindow(p: UserPreferences, now: Long) {
+        val tz = TimeZone.getTimeZone(p.timezoneId)
+        val calToday = Calendar.getInstance(tz).apply { timeInMillis = now }
+        val calYesterday = (calToday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
+        val calTomorrow = (calToday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+
+        val sig = "${syncManager.locationSignature(p)}|${dateKeyFor(now, p.timezoneId)}|${p.offsets}"
+        val y = syncManager.getCachedDailyTimes(
+            calYesterday.get(Calendar.YEAR),
+            calYesterday.get(Calendar.MONTH) + 1,
+            calYesterday.get(Calendar.DAY_OF_MONTH),
+            p
+        )
+        val t = syncManager.getCachedDailyTimes(
+            calToday.get(Calendar.YEAR),
+            calToday.get(Calendar.MONTH) + 1,
+            calToday.get(Calendar.DAY_OF_MONTH),
+            p
+        )
+        val tm = syncManager.getCachedDailyTimes(
+            calTomorrow.get(Calendar.YEAR),
+            calTomorrow.get(Calendar.MONTH) + 1,
+            calTomorrow.get(Calendar.DAY_OF_MONTH),
+            p
+        )
+        cachedYesterday = y
+        cachedToday = t
+        cachedTomorrow = tm
+        cachedSignature = sig
+        _cachedDaysVersion.value += 1
+    }
+
     private fun computeDashboard(p: UserPreferences, now: Long): PrayerDashboardState {
         val tz = TimeZone.getTimeZone(p.timezoneId)
         val calToday = Calendar.getInstance(tz).apply { timeInMillis = now }
+        val calYesterday = (calToday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
         val calTomorrow = (calToday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
 
-        val todayTimes = PrayerCalculator.calculateForDate(
+        val sig = "${syncManager.locationSignature(p)}|${dateKeyFor(now, p.timezoneId)}|${p.offsets}"
+        val useCache = sig == cachedSignature
+
+        val yesterdayTimes = (if (useCache) cachedYesterday else null) ?: PrayerCalculator.calculateForDate(
+            year = calYesterday.get(Calendar.YEAR),
+            month = calYesterday.get(Calendar.MONTH) + 1,
+            day = calYesterday.get(Calendar.DAY_OF_MONTH),
+            latitude = p.latitude,
+            longitude = p.longitude,
+            timezoneId = p.timezoneId,
+            method = p.calculationMethod,
+            madhab = p.asrMadhab,
+            offsets = p.offsets
+        )
+        val todayTimes = (if (useCache) cachedToday else null) ?: PrayerCalculator.calculateForDate(
             year = calToday.get(Calendar.YEAR),
             month = calToday.get(Calendar.MONTH) + 1,
             day = calToday.get(Calendar.DAY_OF_MONTH),
@@ -206,7 +353,7 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
             madhab = p.asrMadhab,
             offsets = p.offsets
         )
-        val tomorrowTimes = PrayerCalculator.calculateForDate(
+        val tomorrowTimes = (if (useCache) cachedTomorrow else null) ?: PrayerCalculator.calculateForDate(
             year = calTomorrow.get(Calendar.YEAR),
             month = calTomorrow.get(Calendar.MONTH) + 1,
             day = calTomorrow.get(Calendar.DAY_OF_MONTH),
@@ -217,13 +364,14 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
             madhab = p.asrMadhab,
             offsets = p.offsets
         )
-        val status = PrayerCalculator.computeStatus(now, todayTimes, tomorrowTimes)
+        val status = PrayerCalculator.computeStatus(now, todayTimes, tomorrowTimes, yesterdayTimes)
         val hijri = HijriCalendarEngine.gregorianToHijri(now, p.timezoneId, p.hijriOffsetDays)
         val bearing = QiblaCalculator.calculateBearingDegrees(p.latitude, p.longitude)
         val dist = QiblaCalculator.distanceToKaabaKm(p.latitude, p.longitude)
 
         return PrayerDashboardState(
             nowMillis = now,
+            yesterdayTimes = yesterdayTimes,
             todayTimes = todayTimes,
             tomorrowTimes = tomorrowTimes,
             status = status,
@@ -247,6 +395,66 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    suspend fun getMonthlyTimetableWithCache(year: Int, month: Int): List<DailyPrayerTimes> {
+        val p = prefs.value
+        val tz = TimeZone.getTimeZone(p.timezoneId)
+        val cal = Calendar.getInstance(tz).apply { set(year, month - 1, 1) }
+        val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        return (1..daysInMonth).map { day ->
+            syncManager.getCachedDailyTimes(year, month, day, p) ?: PrayerCalculator.calculateForDate(
+                year = year,
+                month = month,
+                day = day,
+                latitude = p.latitude,
+                longitude = p.longitude,
+                timezoneId = p.timezoneId,
+                method = p.calculationMethod,
+                madhab = p.asrMadhab,
+                offsets = p.offsets
+            )
+        }
+    }
+
+    fun dailyHadith(nowMillis: Long): HadithItem? {
+        val list = _hadiths.value
+        if (list.isEmpty()) return null
+        val dayOfYear = Calendar.getInstance(TimeZone.getTimeZone(prefs.value.timezoneId)).apply {
+            timeInMillis = nowMillis
+        }.get(Calendar.DAY_OF_YEAR)
+        return list[dayOfYear % list.size]
+    }
+
+    fun dailyDua(nowMillis: Long): DuaItem? {
+        val list = _duas.value
+        if (list.isEmpty()) return null
+        val dayOfYear = Calendar.getInstance(TimeZone.getTimeZone(prefs.value.timezoneId)).apply {
+            timeInMillis = nowMillis
+        }.get(Calendar.DAY_OF_YEAR)
+        return list[dayOfYear % list.size]
+    }
+
+    fun testAzan() {
+        val isBn = prefs.value.language == AppLanguage.BENGALI
+        val title = if (isBn) "আযান পরীক্ষা (নূর আল-হিদায়াহ)" else "Test Azan (NOOR AL-HIDAYAH)"
+        val body = if (isBn) "পূর্ণাঙ্গ আযান অডিও চলছে • বন্ধ করতে ট্যাপ করুন" else "Full Azan audio playing • Tap Stop to end"
+        viewModelScope.launch {
+            repo.logNotification(title, body, "AZAN")
+        }
+        AzanPlaybackService.start(app, title, body)
+    }
+
+    fun stopAzan() {
+        AzanPlaybackService.stop(app)
+    }
+
+    fun clearNotificationLogs() {
+        viewModelScope.launch { repo.clearNotificationLogs() }
+    }
+
+    fun adjustMissedSalah(prayerKey: String, delta: Int) {
+        viewModelScope.launch { repo.adjustMissedSalah(prayerKey, delta) }
+    }
+
     @SuppressLint("MissingPermission")
     fun detectGpsLocation() {
         val fused = LocationServices.getFusedLocationProviderClient(app)
@@ -266,6 +474,7 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
                             timezoneId = tzId,
                             useGps = true
                         )
+                        syncManager.syncIfNeeded(force = true)
                         PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
                         _locationStatusMessage.value = "Updated via GPS: $cityLabel"
                     }
@@ -278,19 +487,26 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
             }
     }
 
-    private suspend fun resolveCityName(lat: Double, lng: Double): String = withContext(Dispatchers.IO) {
-        runCatching {
+    private suspend fun resolveCityName(lat: Double, lng: Double): String {
+        val fallback = String.format(Locale.ENGLISH, "%.2f°, %.2f°", lat, lng)
+        return runCatching {
             val geocoder = Geocoder(app, Locale.getDefault())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                @Suppress("DEPRECATION")
-                val list = geocoder.getFromLocation(lat, lng, 1)
-                list?.firstOrNull()?.locality ?: list?.firstOrNull()?.adminArea
+                suspendCancellableCoroutine<String?> { cont ->
+                    geocoder.getFromLocation(lat, lng, 1) { addresses ->
+                        val addr = addresses.firstOrNull()
+                        val name = addr?.locality ?: addr?.adminArea
+                        if (cont.isActive) cont.resume(name)
+                    }
+                }
             } else {
-                @Suppress("DEPRECATION")
-                val list = geocoder.getFromLocation(lat, lng, 1)
-                list?.firstOrNull()?.locality ?: list?.firstOrNull()?.adminArea
+                withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    val list = geocoder.getFromLocation(lat, lng, 1)
+                    list?.firstOrNull()?.locality ?: list?.firstOrNull()?.adminArea
+                }
             }
-        }.getOrNull() ?: String.format(Locale.ENGLISH, "%.2f°, %.2f°", lat, lng)
+        }.getOrNull() ?: fallback
     }
 
     fun clearLocationStatus() {
@@ -308,6 +524,7 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
                 useGps = false
             )
             prefsRepo.setCalculationMethod(PrayerCalculationMethod.fromId(city.defaultMethodId))
+            syncManager.syncIfNeeded(force = true)
             PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
         }
     }
@@ -327,6 +544,7 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
     fun setCalculationMethod(method: PrayerCalculationMethod) {
         viewModelScope.launch {
             prefsRepo.setCalculationMethod(method)
+            syncManager.syncIfNeeded(force = true)
             PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
         }
     }
@@ -334,6 +552,7 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
     fun setAsrMadhab(madhab: AsrMadhab) {
         viewModelScope.launch {
             prefsRepo.setAsrMadhab(madhab)
+            syncManager.syncIfNeeded(force = true)
             PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
         }
     }

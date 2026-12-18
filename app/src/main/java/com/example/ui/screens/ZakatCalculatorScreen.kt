@@ -1,38 +1,31 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,12 +36,19 @@ import com.example.domain.zakat.ZakatCalculator
 import com.example.domain.zakat.ZakatInput
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
+import com.example.ui.components.GoldPillBadge
+import com.example.ui.components.IslamicGeometricOverlay
+import com.example.ui.components.LuxuryCard
+import com.example.ui.components.LuxurySubScreenHeader
+import com.example.ui.components.SanctuaryDarkCard
+import com.example.ui.components.isLuxuryDarkTheme
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.ChampagneHighlight
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.SoftGold
+import com.example.ui.theme.SoftIvory
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ZakatCalculatorScreen(
     language: AppLanguage,
@@ -56,6 +56,7 @@ fun ZakatCalculatorScreen(
 ) {
     val strings = LocalNoorStrings.current
     val isBn = language == AppLanguage.BENGALI
+    val isDark = isLuxuryDarkTheme()
 
     var cash by remember { mutableStateOf("") }
     var bank by remember { mutableStateOf("") }
@@ -90,79 +91,90 @@ fun ZakatCalculatorScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TopAppBar(
-            title = { Text(strings.zakatCalculator, fontWeight = FontWeight.Bold) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            }
+        LuxurySubScreenHeader(
+            title = strings.zakatCalculator,
+            arabicTitle = "حاسبة الزكاة",
+            onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Live Zakat Summary Card
             item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = DeepEmerald)
-                ) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (result.isEligible) strings.zakatEligible else strings.zakatNotEligible,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = SoftGold
+                SanctuaryDarkCard(cornerRadius = 28.dp) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        IslamicGeometricOverlay(
+                            modifier = Modifier.matchParentSize(),
+                            lineColor = ChampagneGold.copy(alpha = 0.06f),
+                            cellSizeDp = 56.dp
                         )
-                        Text(
-                            text = String.format(Locale.ENGLISH, "%,.2f", result.zakatDue),
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.testTag("zakat_due_amount")
-                        )
-                        Text(strings.zakatPayable, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(strings.totalNetWealth, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                            Text(String.format(Locale.ENGLISH, "%,.2f", result.netZakatableWealth), fontFamily = JetBrainsMonoFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(strings.nisabThreshold, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                            Text(String.format(Locale.ENGLISH, "%,.2f", result.nisabThreshold), fontFamily = JetBrainsMonoFontFamily, color = SoftGold, fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GoldPillBadge(
+                                text = if (result.isEligible) strings.zakatEligible else strings.zakatNotEligible,
+                                darkBg = true
+                            )
+                            Text(
+                                text = String.format(Locale.ENGLISH, "%,.2f", result.zakatDue),
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 38.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ChampagneHighlight,
+                                modifier = Modifier.testTag("zakat_due_amount")
+                            )
+                            Text(strings.zakatPayable, style = MaterialTheme.typography.bodyMedium, color = SoftIvory.copy(alpha = 0.78f))
+                            HorizontalDivider(color = ChampagneGold.copy(alpha = 0.25f))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(strings.totalNetWealth, color = SoftIvory.copy(alpha = 0.8f), fontSize = 13.sp)
+                                Text(String.format(Locale.ENGLISH, "%,.2f", result.netZakatableWealth), fontFamily = JetBrainsMonoFontFamily, color = SoftIvory, fontWeight = FontWeight.Bold)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(strings.nisabThreshold, color = SoftIvory.copy(alpha = 0.8f), fontSize = 13.sp)
+                                Text(String.format(Locale.ENGLISH, "%,.2f", result.nisabThreshold), fontFamily = JetBrainsMonoFontFamily, color = ChampagneHighlight, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
 
-            // Nisab Selector
             item {
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (isBn) "নিসাব মানদণ্ড নির্বাচন করুন" else "Nisab Standard", fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilterChip(
-                                selected = nisabBasis == NisabBasis.SILVER,
-                                onClick = { nisabBasis = NisabBasis.SILVER },
-                                label = { Text(if (isBn) "রূপা (৬১২.৩৬ গ্রাম)" else "Silver (612.36g)") }
-                            )
-                            FilterChip(
-                                selected = nisabBasis == NisabBasis.GOLD,
-                                onClick = { nisabBasis = NisabBasis.GOLD },
-                                label = { Text(if (isBn) "স্বর্ণ (৮৭.৪৮ গ্রাম)" else "Gold (87.48g)") }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Asset Inputs
-            item {
-                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                LuxuryCard(cornerRadius = 22.dp) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (isBn) "নিসাব মানদণ্ড নির্বাচন করুন" else "Nisab Standard",
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) ChampagneHighlight else DeepEmerald
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(
+                                NisabBasis.SILVER to (if (isBn) "রূপা (৬১২.৩৬ গ্রাম)" else "Silver (612.36g)"),
+                                NisabBasis.GOLD to (if (isBn) "স্বর্ণ (৮৭.৪৮ গ্রাম)" else "Gold (87.48g)")
+                            ).forEach { (basis, label) ->
+                                val active = nisabBasis == basis
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (active) DeepEmerald else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, if (active) ChampagneGold else ChampagneGold.copy(alpha = 0.35f)),
+                                    modifier = Modifier.clickable { nisabBasis = basis }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) ChampagneHighlight else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                LuxuryCard(cornerRadius = 24.dp) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ZakatNumberField(if (isBn) "নগদ অর্থ (Cash)" else "Cash in Hand", cash) { cash = it }
                         ZakatNumberField(if (isBn) "ব্যাংক সঞ্চয় (Bank Savings)" else "Bank Savings", bank) { bank = it }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -180,18 +192,22 @@ fun ZakatCalculatorScreen(
                 }
             }
 
-            // Fiqh Explanation Card
             item {
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (isBn) "যাকাত সংক্রান্ত নোট" else "Islamic Jurisprudence Note", fontWeight = FontWeight.Bold)
+                LuxuryCard(cornerRadius = 20.dp, goldBorderAlpha = 0.35f) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (isBn) "যাকাত সংক্রান্ত নোট" else "Islamic Jurisprudence Note",
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) ChampagneHighlight else DeepEmerald
+                        )
                         Text(
                             text = if (isBn) {
-                                "নিসাব পরিমাণ সম্পদ পূর্ণ এক চান্দ্র বছর (হওল) অতিক্রম করলে মোট নিট সম্পদের ২.৫% যাকাত ফরয হয়। হানাফী মাযহাবে মিশ্র সম্পদের ক্ষেত্রে দরিদ্রদের কল্যাণে রূপার নিসাব (৫২.৫ তোলা / ৬১২.৩৬ গ্রাম) অনুসরণ করা হয়। অনুগ্রহ করে স্থানীয় বাজার দর ও আপনার মাযহাব অনুযায়ী যাচাই করে নিন।"
+                                "নিসাব পরিমাণ সম্পদ পূর্ণ এক চান্দ্র বছর (হওল) অতিক্রম করলে মোট নিট সম্পদের ২.৫% যাকাত ফরয হয়। হানাফী মাযহাবে মিশ্র সম্পদের ক্ষেত্রে দরিদ্রদের কল্যাণে রূপার নিসাব (৫২.৫ তোলা / ৬১২.৩৬ গ্রাম) অনুসরণ করা হয়।"
                             } else {
-                                "Zakat (2.5%) becomes obligatory when net zakatable wealth meets or exceeds the Nisab threshold for one full lunar year (Hawl). Many scholars (including Hanafi jurisprudence) recommend Silver Nisab (612.36g) when holding mixed assets to maximize benefit for the poor. Please verify local metal rates and consult a scholar for complex holdings."
+                                "Zakat (2.5%) becomes obligatory when net zakatable wealth meets or exceeds the Nisab threshold for one full lunar year (Hawl). Many scholars recommend Silver Nisab (612.36g) for mixed assets to maximize benefit for the poor."
                             },
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -216,6 +232,7 @@ private fun ZakatNumberField(
         },
         label = { Text(label) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        shape = RoundedCornerShape(14.dp),
         singleLine = true,
         modifier = modifier
     )

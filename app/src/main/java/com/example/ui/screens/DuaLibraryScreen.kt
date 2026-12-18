@@ -58,11 +58,15 @@ import com.example.data.assets.DuaItem
 import com.example.domain.prayer.toBengaliDigits
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
+import com.example.ui.components.LuxurySubScreenHeader
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.ChampagneHighlight
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.NotoBengaliFontFamily
 import com.example.ui.theme.SoftGold
+import com.example.ui.theme.SoftIvory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,19 +105,16 @@ fun DuaLibraryScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TopAppBar(
-            title = { Text(strings.duaLibrary, fontWeight = FontWeight.Bold) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            },
+        LuxurySubScreenHeader(
+            title = strings.duaLibrary,
+            arabicTitle = "الأدعية والأذكار",
+            onBack = onBack,
             actions = {
                 IconButton(onClick = { favoritesOnly = !favoritesOnly }) {
                     Icon(
                         imageVector = if (favoritesOnly) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = strings.favorites,
-                        tint = if (favoritesOnly) SoftGold else MaterialTheme.colorScheme.onSurface
+                        tint = if (favoritesOnly) ChampagneHighlight else SoftIvory.copy(alpha = 0.8f)
                     )
                 }
             }
@@ -143,6 +144,22 @@ fun DuaLibraryScreen(
                             selected = selectedCategory == cat,
                             onClick = { selectedCategory = cat },
                             label = { Text(if (isBn) cat.nameBn else cat.nameEn) }
+                        )
+                    }
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Text(
+                            text = if (isBn) "এই বিভাগে কোনো দোয়া পাওয়া যায়নি" else "No Duas found in this category",
+                            modifier = Modifier.padding(20.dp),
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }

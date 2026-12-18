@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -54,18 +56,23 @@ import androidx.core.content.ContextCompat
 import com.example.data.local.NotificationSoundMode
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
+import com.example.data.sync.SyncStatus
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
+import com.example.ui.components.LuxurySubScreenHeader
 import com.example.ui.theme.DeepEmerald
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     prefs: UserPreferences,
+    syncStatus: SyncStatus,
     offlineBytes: Long,
     onBack: () -> Unit,
     onSetLanguage: (AppLanguage) -> Unit,
@@ -74,6 +81,9 @@ fun SettingsScreen(
     onSetNotificationsEnabled: (Boolean) -> Unit,
     onSetReminderBefore: (Int) -> Unit,
     onSetSoundMode: (NotificationSoundMode) -> Unit,
+    onTestAzan: () -> Unit,
+    onStopAzan: () -> Unit,
+    onRefreshSync: () -> Unit,
     onClearDownloads: () -> Unit,
     onExportBackup: suspend () -> String,
     onImportBackup: suspend (String) -> Boolean
@@ -89,9 +99,7 @@ fun SettingsScreen(
 
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        onSetNotificationsEnabled(granted)
-    }
+    ) { granted -> onSetNotificationsEnabled(granted) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -128,18 +136,11 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        TopAppBar(
-            title = { Text(strings.settings, fontWeight = FontWeight.Bold) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            }
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        LuxurySubScreenHeader(
+            title = strings.settings,
+            arabicTitle = "الإعدادات",
+            onBack = onBack
         )
 
         LazyColumn(
@@ -153,44 +154,16 @@ fun SettingsScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(strings.languageSetting, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilterChip(
-                                selected = prefs.language == AppLanguage.BENGALI,
-                                onClick = { onSetLanguage(AppLanguage.BENGALI) },
-                                label = { Text("বাংলা (Bengali)") },
-                                modifier = Modifier.testTag("lang_bn_chip")
-                            )
-                            FilterChip(
-                                selected = prefs.language == AppLanguage.ENGLISH,
-                                onClick = { onSetLanguage(AppLanguage.ENGLISH) },
-                                label = { Text("English") },
-                                modifier = Modifier.testTag("lang_en_chip")
-                            )
+                            FilterChip(selected = prefs.language == AppLanguage.BENGALI, onClick = { onSetLanguage(AppLanguage.BENGALI) }, label = { Text("বাংলা (Bengali)") }, modifier = Modifier.testTag("lang_bn_chip"))
+                            FilterChip(selected = prefs.language == AppLanguage.ENGLISH, onClick = { onSetLanguage(AppLanguage.ENGLISH) }, label = { Text("English") }, modifier = Modifier.testTag("lang_en_chip"))
                         }
-
                         Text(strings.themeSetting, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = prefs.themeMode == ThemeMode.SYSTEM,
-                                onClick = { onSetThemeMode(ThemeMode.SYSTEM) },
-                                label = { Text(strings.systemMode) }
-                            )
-                            FilterChip(
-                                selected = prefs.themeMode == ThemeMode.LIGHT,
-                                onClick = { onSetThemeMode(ThemeMode.LIGHT) },
-                                label = { Text(strings.lightMode) }
-                            )
-                            FilterChip(
-                                selected = prefs.themeMode == ThemeMode.DARK,
-                                onClick = { onSetThemeMode(ThemeMode.DARK) },
-                                label = { Text(strings.darkMode) }
-                            )
+                            FilterChip(selected = prefs.themeMode == ThemeMode.SYSTEM, onClick = { onSetThemeMode(ThemeMode.SYSTEM) }, label = { Text(strings.systemMode) })
+                            FilterChip(selected = prefs.themeMode == ThemeMode.LIGHT, onClick = { onSetThemeMode(ThemeMode.LIGHT) }, label = { Text(strings.lightMode) })
+                            FilterChip(selected = prefs.themeMode == ThemeMode.DARK, onClick = { onSetThemeMode(ThemeMode.DARK) }, label = { Text(strings.darkMode) })
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(if (isBn) "২৪-ঘণ্টা সময় ফরম্যাট" else "24-Hour Time Format")
                             Switch(checked = prefs.use24HourTime, onCheckedChange = onSetUse24Hour)
                         }
@@ -198,35 +171,27 @@ fun SettingsScreen(
                 }
             }
 
-            // Notifications & Adhan Sound
+            // Notifications & Full Azan Sound
             item {
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(strings.notificationsTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Switch(
                                 checked = prefs.notificationsEnabled,
                                 onCheckedChange = { enable ->
                                     if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context, Manifest.permission.POST_NOTIFICATIONS
-                                        ) == PackageManager.PERMISSION_GRANTED
+                                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                                         if (granted) onSetNotificationsEnabled(true)
                                         else notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        onSetNotificationsEnabled(enable)
-                                    }
+                                    } else onSetNotificationsEnabled(enable)
                                 }
                             )
                         }
-
                         Text(strings.reminderBeforePrayer, style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0, 5, 10, 15, 30).forEach { mins ->
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(5) { idx ->
+                                val mins = listOf(0, 5, 10, 15, 30)[idx]
                                 FilterChip(
                                     selected = prefs.reminderBeforeMinutes == mins,
                                     onClick = { onSetReminderBefore(mins) },
@@ -234,35 +199,65 @@ fun SettingsScreen(
                                 )
                             }
                         }
-
                         Text(strings.notificationSound, style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = prefs.soundMode == NotificationSoundMode.ADHAN_CHIME,
-                                onClick = { onSetSoundMode(NotificationSoundMode.ADHAN_CHIME) },
-                                label = { Text(if (isBn) "আযান টোন" else "Adhan Chime") }
-                            )
-                            FilterChip(
-                                selected = prefs.soundMode == NotificationSoundMode.SYSTEM_SOUND,
-                                onClick = { onSetSoundMode(NotificationSoundMode.SYSTEM_SOUND) },
-                                label = { Text(if (isBn) "ডিফল্ট" else "System") }
-                            )
-                            FilterChip(
-                                selected = prefs.soundMode == NotificationSoundMode.SILENT,
-                                onClick = { onSetSoundMode(NotificationSoundMode.SILENT) },
-                                label = { Text(if (isBn) "নীরব" else "Silent") }
-                            )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                FilterChip(selected = prefs.soundMode == NotificationSoundMode.FULL_AZAN, onClick = { onSetSoundMode(NotificationSoundMode.FULL_AZAN) }, label = { Text(if (isBn) "পূর্ণাঙ্গ আযান" else "Full Azan") })
+                            }
+                            item {
+                                FilterChip(selected = prefs.soundMode == NotificationSoundMode.ADHAN_CHIME, onClick = { onSetSoundMode(NotificationSoundMode.ADHAN_CHIME) }, label = { Text(if (isBn) "চাইম টোন" else "Chime") })
+                            }
+                            item {
+                                FilterChip(selected = prefs.soundMode == NotificationSoundMode.SYSTEM_SOUND, onClick = { onSetSoundMode(NotificationSoundMode.SYSTEM_SOUND) }, label = { Text(if (isBn) "ডিফল্ট" else "System") })
+                            }
+                            item {
+                                FilterChip(selected = prefs.soundMode == NotificationSoundMode.SILENT, onClick = { onSetSoundMode(NotificationSoundMode.SILENT) }, label = { Text(if (isBn) "নীরব" else "Silent") })
+                            }
                         }
-
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = onTestAzan, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = DeepEmerald)) {
+                                Text(strings.testAzan, maxLines = 1)
+                            }
+                            OutlinedButton(onClick = onStopAzan, modifier = Modifier.weight(1f)) {
+                                Text(strings.stopAzan, maxLines = 1)
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        })
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isBn) "সঠিক অ্যালার্ম অনুমতি সেটিংস" else "Exact Alarm Permission Settings")
+                            }
+                        }
                         OutlinedButton(
                             onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                                }
+                                runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(strings.batteryGuidance)
+                        ) { Text(strings.batteryGuidance) }
+                    }
+                }
+            }
+
+            // Data Sync Status
+            item {
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (isBn) "দৈনিক অটো আপডেট ও সিঙ্ক" else "Daily Auto-Update & Sync", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(syncStatus.sourceLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                        if (syncStatus.lastSyncedMillis > 0L) {
+                            val fmt = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH).format(Date(syncStatus.lastSyncedMillis))
+                            Text(if (isBn) "সর্বশেষ সিঙ্ক: $fmt" else "Last synced: $fmt", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Button(onClick = onRefreshSync, enabled = !syncStatus.isSyncing, colors = ButtonDefaults.buttonColors(containerColor = DeepEmerald), modifier = Modifier.fillMaxWidth()) {
+                            Text(if (syncStatus.isSyncing) (if (isBn) "আপডেট হচ্ছে..." else "Syncing...") else strings.refreshNow)
                         }
                     }
                 }
@@ -274,11 +269,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(strings.offlineStorage, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         val mb = storageBytes / (1024.0 * 1024.0)
-                        Text(
-                            text = String.format(Locale.ENGLISH, "%.2f MB", mb),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Text(String.format(Locale.ENGLISH, "%.2f MB", mb), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                         OutlinedButton(
                             onClick = {
                                 onClearDownloads()
@@ -286,24 +277,14 @@ fun SettingsScreen(
                                 Toast.makeText(context, if (isBn) "অফলাইন অডিও মুছে ফেলা হয়েছে" else "Offline audio cleared", Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (isBn) "ডাউনলোডকৃত অডিও মুছুন" else "Clear Downloaded Audio")
-                        }
-
+                        ) { Text(if (isBn) "ডাউনলোডকৃত অডিও মুছুন" else "Clear Downloaded Audio") }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(strings.backupRestore, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { exportLauncher.launch("noor_backup.json") },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = DeepEmerald)
-                            ) {
+                            Button(onClick = { exportLauncher.launch("noor_al_hidayah_backup.json") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = DeepEmerald)) {
                                 Text(strings.exportBackup, maxLines = 1)
                             }
-                            OutlinedButton(
-                                onClick = { importLauncher.launch(arrayOf("application/json")) },
-                                modifier = Modifier.weight(1f)
-                            ) {
+                            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json")) }, modifier = Modifier.weight(1f)) {
                                 Text(strings.restoreBackup, maxLines = 1)
                             }
                         }
@@ -311,26 +292,12 @@ fun SettingsScreen(
                 }
             }
 
-            // Privacy Policy & About NOOR
+            // Privacy Policy & About
             item {
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = strings.privacyPolicy,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showPrivacyDialog = true }
-                                .padding(vertical = 6.dp)
-                        )
-                        Text(
-                            text = strings.aboutNoor,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showAboutDialog = true }
-                                .padding(vertical = 6.dp)
-                        )
+                        Text(strings.privacyPolicy, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().clickable { showPrivacyDialog = true }.padding(vertical = 6.dp))
+                        Text(strings.aboutNoor, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().clickable { showAboutDialog = true }.padding(vertical = 6.dp))
                     }
                 }
             }
@@ -343,8 +310,8 @@ fun SettingsScreen(
             title = { Text(strings.privacyPolicy) },
             text = {
                 Text(
-                    if (isBn) "নূর (NOOR) সম্পূর্ণ গোপনীয়তা-বান্ধব অ্যাপ। আপনার নামায ট্র্যাকার, তাসবীহ, বুকমার্ক এবং অবস্থান শুধুমাত্র আপনার ফোনের লোকাল ডাটাবেসে সংরক্ষিত থাকে। কোনো অ্যাকাউন্ট নিবন্ধন বা ব্যক্তিগত তথ্য সংগ্রহের প্রয়োজন নেই।"
-                    else "NOOR is privacy-first. Your Salah logs, Tasbih counts, Quran bookmarks, and location remain strictly on your device in local Room & DataStore storage. No account registration or personal tracking is performed."
+                    if (isBn) "নূর আল-হিদায়াহ (NOOR AL-HIDAYAH) সম্পূর্ণ গোপনীয়তা-বান্ধব অ্যাপ। আপনার নামায ট্র্যাকার, কাযা হিসাব, তাসবীহ, বুকমার্ক ও অবস্থান শুধুমাত্র আপনার ফোনের লোকাল ডাটাবেসে সংরক্ষিত থাকে।"
+                    else "NOOR AL-HIDAYAH is privacy-first. Your Salah logs, Qaza counts, Tasbih counts, Quran bookmarks, and location remain strictly on your device in local Room & DataStore storage."
                 )
             },
             confirmButton = { TextButton(onClick = { showPrivacyDialog = false }) { Text("OK") } }
@@ -354,11 +321,11 @@ fun SettingsScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text(strings.aboutNoor) },
+            title = { Text("NOOR AL-HIDAYAH (نور الهداية)") },
             text = {
                 Text(
-                    if (isBn) "NOOR – Islamic Prayer Companion\nভার্সন ১.০\n\nনামায, জুয আম্মা (৩৭ সূরা), কিবলা কম্পাস, ডিজিটাল তাসবীহ, দোয়া ও যিকির, হিজরি ক্যালেন্ডার, আসমাউল হুসনা এবং যাকাত হিসাবের নির্ভরযোগ্য অফলাইন ও অনলাইন সঙ্গী।"
-                    else "NOOR – Islamic Prayer Companion\nVersion 1.0\n\nYour Daily Companion for Salah, Juz Amma (37 Surahs), Qibla Compass, Digital Tasbih, Dua & Azkar, Hijri Calendar, 99 Names of Allah, and Zakat Calculator."
+                    if (isBn) "নূর আল-হিদায়াহ — আপনার পূর্ণাঙ্গ ইসলামিক জীবনসঙ্গী\nভার্সন ২.০\n\nডেভেলপার: MD. Jane Alam\n\n১১৪ সূরা আল-কুরআন (৬,২৩৬ আয়াত), ২২ বিভাগের দোয়া ও আযকার, পূর্ণাঙ্গ আযান অ্যালার্ট, ১২ মাসের হিজরি ক্যালেন্ডার, নামায শিক্ষা গাইড, কিবলা কম্পাস, ডিজিটাল তাসবীহ, কাযা ট্র্যাকার ও যাকাত ক্যালকুলেটর।"
+                    else "NOOR AL-HIDAYAH (نور الهداية)\nYour Complete Islamic Life Companion\nVersion 2.0\n\nDeveloper: MD. Jane Alam\n\nIncludes Complete Quran (114 Surahs / 6,236 Ayahs offline), 22-category Dua & Azkar, Full Azan foreground playback, 12-Month Hijri Calendar, Step-by-step Salah Guide, Qibla Compass, Digital Tasbih, Salah & Qaza Tracker, 99 Names of Allah, and Zakat Calculator."
                 )
             },
             confirmButton = { TextButton(onClick = { showAboutDialog = false }) { Text("OK") } }

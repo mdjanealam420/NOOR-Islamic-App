@@ -21,9 +21,11 @@ class BootRescheduleReceiver : BroadcastReceiver() {
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
+                    val app = context.applicationContext as? com.example.NoorApplication
+                    app?.dailySyncManager?.syncIfNeeded(force = false)
                     PrayerAlarmScheduler.rescheduleAll(
                         context,
-                        NoorPreferencesRepository(context)
+                        app?.preferencesRepository ?: NoorPreferencesRepository(context)
                     )
                 } finally {
                     pendingResult.finish()

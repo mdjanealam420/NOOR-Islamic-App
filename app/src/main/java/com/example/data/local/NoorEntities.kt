@@ -17,6 +17,40 @@ data class SalahRecordEntity(
         listOf(fajr, dhuhr, asr, maghrib, isha).count { it }
 }
 
+@Entity(tableName = "missed_salah")
+data class MissedSalahEntity(
+    @PrimaryKey val prayerKey: String, // fajr, dhuhr, asr, maghrib, isha, witr
+    val missedCount: Int = 0,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cached_prayer_days")
+data class CachedPrayerDayEntity(
+    @PrimaryKey val cacheKey: String, // "yyyy-MM-dd|latRounded|lngRounded|method|school"
+    val dateKey: String,
+    val fajrMillis: Long,
+    val sunriseMillis: Long,
+    val dhuhrMillis: Long,
+    val asrMillis: Long,
+    val sunsetMillis: Long,
+    val maghribMillis: Long,
+    val ishaMillis: Long,
+    val hijriDay: Int,
+    val hijriMonth: Int,
+    val hijriYear: Int,
+    val source: String, // "AlAdhan API"
+    val fetchedAt: Long
+)
+
+@Entity(tableName = "notification_logs")
+data class NotificationLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val body: String,
+    val type: String, // AZAN, REMINDER, SYNC
+    val timestamp: Long = System.currentTimeMillis()
+)
+
 @Entity(tableName = "tasbih_states")
 data class TasbihStateEntity(
     @PrimaryKey val dhikrId: String,

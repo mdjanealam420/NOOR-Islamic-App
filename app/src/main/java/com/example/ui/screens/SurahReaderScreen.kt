@@ -83,10 +83,16 @@ import com.example.domain.prayer.toBengaliDigits
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
 import com.example.ui.components.AyahNumberMedallion
+import com.example.ui.components.LuxurySubScreenHeader
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.ChampagneHighlight
+import com.example.ui.theme.DarkForestGreen
 import com.example.ui.theme.DeepEmerald
+import com.example.ui.theme.MatteBlack
 import com.example.ui.theme.NotoBengaliFontFamily
 import com.example.ui.theme.SoftGold
+import com.example.ui.theme.SoftIvory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,11 +144,11 @@ fun SurahReaderScreen(
         onSaveLastRead(visibleAyahNumber)
     }
 
-    val nightBg = if (prefs.quranNightMode) Color(0xFF0A1411) else MaterialTheme.colorScheme.background
-    val nightCard = if (prefs.quranNightMode) Color(0xFF11221C) else MaterialTheme.colorScheme.surface
-    val nightArabic = if (prefs.quranNightMode) Color(0xFFF6E7B8) else MaterialTheme.colorScheme.onSurface
-    val nightBody = if (prefs.quranNightMode) Color(0xFFD7E2DC) else MaterialTheme.colorScheme.onSurface
-    val nightMuted = if (prefs.quranNightMode) Color(0xFF9AB0A6) else MaterialTheme.colorScheme.onSurfaceVariant
+    val nightBg = if (prefs.quranNightMode) MatteBlack else MaterialTheme.colorScheme.background
+    val nightCard = if (prefs.quranNightMode) Color(0xFF0E1B16) else MaterialTheme.colorScheme.surface
+    val nightArabic = if (prefs.quranNightMode) ChampagneHighlight else MaterialTheme.colorScheme.onSurface
+    val nightBody = if (prefs.quranNightMode) SoftIvory.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurface
+    val nightMuted = if (prefs.quranNightMode) Color(0xFFABA79A) else MaterialTheme.colorScheme.onSurfaceVariant
 
     val bookmarkedKeys = remember(bookmarks) { bookmarks.map { it.bookmarkKey }.toSet() }
     val readingProgress = (visibleAyahNumber.toFloat() / surah.ayahs.size.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -152,55 +158,33 @@ fun SurahReaderScreen(
             .fillMaxSize()
             .background(nightBg)
     ) {
-        TopAppBar(
-            title = {
-                Column {
-                    Text(
-                        text = if (isBn) surah.bengaliName else surah.englishName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (prefs.quranNightMode) Color.White else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${surah.arabicName} • ${surah.numberOfAyahs} ${strings.ayahsCount}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (prefs.quranNightMode) SoftGold else MaterialTheme.colorScheme.primary
-                    )
-                }
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (prefs.quranNightMode) Color.White else MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            },
+        LuxurySubScreenHeader(
+            title = if (isBn) surah.bengaliName else surah.englishName,
+            arabicTitle = "${surah.arabicName} · ${surah.numberOfAyahs} ${strings.ayahsCount}",
+            onBack = onBack,
             actions = {
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = "Favorite Surah",
-                        tint = if (isFavorite) SoftGold else if (prefs.quranNightMode) Color.White else MaterialTheme.colorScheme.onSurface
+                        tint = if (isFavorite) ChampagneHighlight else SoftIvory.copy(alpha = 0.8f)
                     )
                 }
                 IconButton(onClick = { onToggleNightMode(!prefs.quranNightMode) }) {
                     Icon(
                         imageVector = Icons.Outlined.DarkMode,
                         contentDescription = strings.nightMode,
-                        tint = if (prefs.quranNightMode) SoftGold else MaterialTheme.colorScheme.onSurface
+                        tint = if (prefs.quranNightMode) ChampagneHighlight else SoftIvory.copy(alpha = 0.8f)
                     )
                 }
                 IconButton(onClick = { showFontSheet = true }) {
                     Icon(
                         imageVector = Icons.Outlined.FormatSize,
                         contentDescription = strings.fontSettings,
-                        tint = if (prefs.quranNightMode) Color.White else MaterialTheme.colorScheme.onSurface
+                        tint = SoftIvory.copy(alpha = 0.9f)
                     )
                 }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = nightCard)
+            }
         )
 
         LinearProgressIndicator(
@@ -208,8 +192,8 @@ fun SurahReaderScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(3.dp),
-            color = SoftGold,
-            trackColor = nightCard
+            color = ChampagneGold,
+            trackColor = DarkForestGreen
         )
 
         LazyColumn(
@@ -237,19 +221,21 @@ fun SurahReaderScreen(
                             color = SoftGold,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-                            fontFamily = AmiriFontFamily,
-                            fontSize = 24.sp,
-                            color = Color.White,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        Text(
-                            text = strings.bismillahBn,
-                            fontFamily = NotoBengaliFontFamily,
-                            fontSize = 13.sp,
-                            color = Color.White.copy(alpha = 0.82f)
-                        )
+                        if (surah.number != 9) {
+                            Text(
+                                text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                                fontFamily = AmiriFontFamily,
+                                fontSize = 24.sp,
+                                color = Color.White,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                            Text(
+                                text = strings.bismillahBn,
+                                fontFamily = NotoBengaliFontFamily,
+                                fontSize = 13.sp,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(14.dp))
 
                         val isThisSurahPlaying = audioState.currentSurahNumber == surah.number && audioState.currentAyahNumber == null

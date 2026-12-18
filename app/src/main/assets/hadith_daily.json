@@ -1,0 +1,74 @@
+{
+  "hadiths": [
+    {
+      "id": 1,
+      "arabic": "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ",
+      "bn": "নিশ্চয়ই সমস্ত কাজ নিয়তের ওপর নির্ভরশীল।",
+      "en": "Actions are judged by intentions, and every person will get what they intended.",
+      "reference": "Sahih al-Bukhari 1"
+    },
+    {
+      "id": 2,
+      "arabic": "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ",
+      "bn": "তোমাদের মধ্যে সর্বোত্তম সেই ব্যক্তি, যে কুরআন শিক্ষা করে এবং অন্যকে শিক্ষা দেয়।",
+      "en": "The best among you are those who learn the Quran and teach it.",
+      "reference": "Sahih al-Bukhari 5027"
+    },
+    {
+      "id": 3,
+      "arabic": "الطُّهُورُ شَطْرُ الإِيمَانِ",
+      "bn": "পবিত্রতা ঈমানের অর্ধেক।",
+      "en": "Purity (cleanliness) is half of faith.",
+      "reference": "Sahih Muslim 223"
+    },
+    {
+      "id": 4,
+      "arabic": "الدُّعَاءُ هُوَ الْعِبَادَةُ",
+      "bn": "দোয়াই হলো ইবাদত।",
+      "en": "Supplication (Dua) is the very essence of worship.",
+      "reference": "Jami' at-Tirmidhi 3372"
+    },
+    {
+      "id": 5,
+      "arabic": "أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ",
+      "bn": "আল্লাহর নিকট সর্বাধিক প্রিয় আমল হলো যা নিয়মিত করা হয়, যদিও তা পরিমাণে অল্প হয়।",
+      "en": "The most beloved deeds to Allah are those that are most consistent, even if small.",
+      "reference": "Sahih al-Bukhari 6464"
+    },
+    {
+      "id": 6,
+      "arabic": "تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ",
+      "bn": "তোমার ভাইয়ের মুখের দিকে তাকিয়ে মুচকি হাসাও একটি সদকা।",
+      "en": "Your smile for your brother is charity.",
+      "reference": "Jami' at-Tirmidhi 1956"
+    },
+    {
+      "id": 7,
+      "arabic": "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ",
+      "bn": "যে ব্যক্তি জ্ঞান অর্জনের জন্য কোনো পথ অবলম্বন করে, আল্লাহ তার জন্য জান্নাতের পথ সহজ করে দেন।",
+      "en": "Whoever follows a path seeking knowledge, Allah will make easy for him the path to Paradise.",
+      "reference": "Sahih Muslim 2699"
+    },
+    {
+      "id": 8,
+      "arabic": "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ",
+      "bn": "তোমাদের কেউ পূর্ণ মুমিন হতে পারবে না, যতক্ষণ না সে তার ভাইয়ের জন্য তা-ই পছন্দ করে যা সে নিজের জন্য পছন্দ করে।",
+      "en": "None of you truly believes until he loves for his brother what he loves for himself.",
+      "reference": "Sahih al-Bukhari 13"
+    },
+    {
+      "id": 9,
+      "arabic": "الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ مِنْ لِسَانِهِ وَيَدِهِ",
+      "bn": "প্রকৃত মুসলিম সেই ব্যক্তি যার জিহ্বা ও হাত থেকে অন্য মুসলিমরা নিরাপদ থাকে।",
+      "en": "A Muslim is the one from whose tongue and hands other Muslims are safe.",
+      "reference": "Sahih al-Bukhari 10"
+    },
+    {
+      "id": 10,
+      "arabic": "مَن صَلَّى الْبَرْدَيْنِ دَخَلَ الْجَنَّةَ",
+      "bn": "যে ব্যক্তি দুই শীতল ওয়াক্তের নামায (ফজর ও আসর) আদায় করে, সে জান্নাতে প্রবেশ করবে।",
+      "en": "Whoever prays the two cool prayers (Fajr and Asr) will enter Paradise.",
+      "reference": "Sahih al-Bukhari 574"
+    }
+  ]
+}

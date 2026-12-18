@@ -10,9 +10,11 @@ import android.os.Build
 import com.example.R
 
 object NotificationChannels {
-    const val CHANNEL_ADHAN = "noor_prayer_adhan"
+    const val CHANNEL_AZAN_SERVICE = "noor_azan_playback"
+    const val CHANNEL_ADHAN_CHIME = "noor_prayer_adhan"
     const val CHANNEL_SYSTEM = "noor_prayer_system"
     const val CHANNEL_SILENT = "noor_prayer_silent"
+    const val CHANNEL_SYNC = "noor_prayer_sync"
 
     fun ensureCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -24,9 +26,20 @@ object NotificationChannels {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        val adhanChannel = NotificationChannel(
-            CHANNEL_ADHAN,
-            "Adhan & Prayer Chime",
+        // High-importance silent channel for the foreground service playing actual Azan audio
+        val azanServiceChannel = NotificationChannel(
+            CHANNEL_AZAN_SERVICE,
+            "Full Azan Playback",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Displays active Azan audio playback with Stop button"
+            setSound(null, null)
+            enableVibration(true)
+        }
+
+        val chimeChannel = NotificationChannel(
+            CHANNEL_ADHAN_CHIME,
+            "Prayer Chime Alerts",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Prayer time alerts with gentle Adhan chime"
@@ -54,8 +67,20 @@ object NotificationChannels {
             enableVibration(false)
         }
 
-        nm.createNotificationChannel(adhanChannel)
+        val syncChannel = NotificationChannel(
+            CHANNEL_SYNC,
+            "Prayer Data Sync",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Background daily timetable sync updates"
+            setSound(null, null)
+            enableVibration(false)
+        }
+
+        nm.createNotificationChannel(azanServiceChannel)
+        nm.createNotificationChannel(chimeChannel)
         nm.createNotificationChannel(systemChannel)
         nm.createNotificationChannel(silentChannel)
+        nm.createNotificationChannel(syncChannel)
     }
 }

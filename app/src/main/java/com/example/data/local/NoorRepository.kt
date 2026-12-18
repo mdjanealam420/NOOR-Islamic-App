@@ -18,6 +18,9 @@ class NoorRepository(
     private val bookmarkDao = db.quranBookmarkDao()
     private val favoriteDao = db.favoriteDao()
     private val duaProgressDao = db.duaProgressDao()
+    private val missedSalahDao = db.missedSalahDao()
+    private val cachedPrayerDao = db.cachedPrayerDao()
+    private val notificationLogDao = db.notificationLogDao()
 
     fun todayDateKey(): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).format(Date())
@@ -36,9 +39,41 @@ class NoorRepository(
             PrayerName.ASR -> current.copy(asr = !current.asr)
             PrayerName.MAGHRIB -> current.copy(maghrib = !current.maghrib)
             PrayerName.ISHA -> current.copy(isha = !current.isha)
-            PrayerName.SUNRISE -> current
+            PrayerName.SUNRISE, PrayerName.SUNSET -> current
         }
         salahDao.upsertRecord(updated)
+    }
+
+    // --- Missed / Qaza Salah ---
+    fun observeMissedSalah(): Flow<Map<String, Int>> =
+        missedSalahDao.observeAll().map { list -> list.associate { it.prayerKey to it.missedCount } }
+
+    suspend fun adjustMissedSalah(prayerKey: String, delta: Int) {
+        val current = missedSalahDao.getByKey(prayerKey)
+        val next = ((current?.missedCount ?: 0) + delta).coerceAtLeast(0)
+        missedSalahDao.upsert(MissedSalahEntity(prayerKey, next, System.currentTimeMillis()))
+    }
+
+    // --- Cached Prayer API Days ---
+    suspend fun getCachedPrayerDay(cacheKey: String): CachedPrayerDayEntity? =
+        cachedPrayerDao.getByKey(cacheKey)
+
+    suspend fun saveCachedPrayerDays(days: List<CachedPrayerDayEntity>) {
+        cachedPrayerDao.upsertAll(days)
+        val cutoff = System.currentTimeMillis() - 90L * 86_400_000L
+        cachedPrayerDao.pruneOlderThan(cutoff)
+    }
+
+    // --- Notification History Logs ---
+    fun observeNotificationLogs(): Flow<List<NotificationLogEntity>> =
+        notificationLogDao.observeLogs()
+
+    suspend fun logNotification(title: String, body: String, type: String) {
+        notificationLogDao.insertLog(NotificationLogEntity(title = title, body = body, type = type))
+    }
+
+    suspend fun clearNotificationLogs() {
+        notificationLogDao.clearAll()
     }
 
     suspend fun toggleRamadanFasting(dateKey: String) {
@@ -265,6 +300,20 @@ class NoorRepository(
         }
         root.put("tasbihStates", tasbihArr)
 
+        val missedArr = JSONArray()
+        listOf("fajr", "dhuhr", "asr", "maghrib", "isha", "witr").forEach { key ->
+            val entity = missedSalahDao.getByKey(key)
+            if (entity != null) {
+                missedArr.put(
+                    JSONObject().apply {
+                        put("prayerKey", entity.prayerKey)
+                        put("missedCount", entity.missedCount)
+                    }
+                )
+            }
+        }
+        root.put("missedSalah", missedArr)
+
         return root.toString(2)
     }
 
@@ -334,6 +383,19 @@ class NoorRepository(
                         targetCount = o.optInt("targetCount", 33),
                         totalLifetime = o.optLong("totalLifetime"),
                         isCustom = o.optBoolean("isCustom")
+                    )
+                )
+            }
+        }
+        val missedArr = root.optJSONArray("missedSalah")
+        if (missedArr != null) {
+            for (i in 0 until missedArr.length()) {
+                val o = missedArr.getJSONObject(i)
+                missedSalahDao.upsert(
+                    MissedSalahEntity(
+                        prayerKey = o.getString("prayerKey"),
+                        missedCount = o.optInt("missedCount", 0).coerceAtLeast(0),
+                        updatedAt = System.currentTimeMillis()
                     )
                 )
             }

@@ -120,9 +120,11 @@ object PrayerCalculator {
             sunriseMillis = hoursToMillis(sunriseH),
             dhuhrMillis = hoursToMillis(finalDhuhrH),
             asrMillis = hoursToMillis(finalAsrH),
+            sunsetMillis = hoursToMillis(sunsetH),
             maghribMillis = hoursToMillis(finalMaghribH),
             ishaMillis = hoursToMillis(ishaH),
-            timezoneId = timezoneId
+            timezoneId = timezoneId,
+            sourceLabel = "Offline Astronomical Calculation"
         )
     }
 
@@ -150,11 +152,12 @@ object PrayerCalculator {
     fun computeStatus(
         nowMillis: Long,
         today: DailyPrayerTimes,
-        tomorrow: DailyPrayerTimes
+        tomorrow: DailyPrayerTimes,
+        yesterday: DailyPrayerTimes? = null
     ): PrayerStatusInfo {
         return when {
             nowMillis < today.fajrMillis -> {
-                val prevWindowStart = today.fajrMillis - 8 * 3_600_000L
+                val prevWindowStart = yesterday?.ishaMillis ?: (today.fajrMillis - 8 * 3_600_000L)
                 val total = (today.fajrMillis - prevWindowStart).coerceAtLeast(1L)
                 val elapsed = (nowMillis - prevWindowStart).coerceIn(0L, total)
                 PrayerStatusInfo(
@@ -241,6 +244,13 @@ object PrayerCalculator {
         val mins = (totalSec % 3600L) / 60L
         val secs = totalSec % 60L
         return String.format(Locale.ENGLISH, "%02d:%02d:%02d", hours, mins, secs)
+    }
+
+    fun formatDuration(millis: Long, isBn: Boolean = false): String {
+        val totalMin = (millis / 60_000L).coerceAtLeast(0L)
+        val h = totalMin / 60L
+        val m = totalMin % 60L
+        return if (isBn) "${h} ঘণ্টা ${m} মি." else "${h}h ${m}m"
     }
 
     private fun julianDay(year: Int, month: Int, day: Int): Double {

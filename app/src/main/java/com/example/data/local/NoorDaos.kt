@@ -25,6 +25,45 @@ interface SalahDao {
 }
 
 @Dao
+interface MissedSalahDao {
+    @Query("SELECT * FROM missed_salah")
+    fun observeAll(): Flow<List<MissedSalahEntity>>
+
+    @Query("SELECT * FROM missed_salah WHERE prayerKey = :key LIMIT 1")
+    suspend fun getByKey(key: String): MissedSalahEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: MissedSalahEntity)
+}
+
+@Dao
+interface CachedPrayerDao {
+    @Query("SELECT * FROM cached_prayer_days WHERE cacheKey = :cacheKey LIMIT 1")
+    suspend fun getByKey(cacheKey: String): CachedPrayerDayEntity?
+
+    @Query("SELECT * FROM cached_prayer_days WHERE dateKey = :dateKey ORDER BY fetchedAt DESC LIMIT 1")
+    fun observeForDate(dateKey: String): Flow<CachedPrayerDayEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(days: List<CachedPrayerDayEntity>)
+
+    @Query("DELETE FROM cached_prayer_days WHERE fetchedAt < :cutoffMillis")
+    suspend fun pruneOlderThan(cutoffMillis: Long)
+}
+
+@Dao
+interface NotificationLogDao {
+    @Query("SELECT * FROM notification_logs ORDER BY timestamp DESC LIMIT 100")
+    fun observeLogs(): Flow<List<NotificationLogEntity>>
+
+    @Insert
+    suspend fun insertLog(log: NotificationLogEntity)
+
+    @Query("DELETE FROM notification_logs")
+    suspend fun clearAll()
+}
+
+@Dao
 interface TasbihDao {
     @Query("SELECT * FROM tasbih_states ORDER BY isCustom ASC, updatedAt DESC")
     fun observeAllStates(): Flow<List<TasbihStateEntity>>

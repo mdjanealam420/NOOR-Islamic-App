@@ -2,31 +2,45 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Palette: Deep Emerald, Matte Dark Green, Soft Gold, Cream White
-val DeepEmerald = Color(0xFF0D3B2E)
-val MatteDarkGreen = Color(0xFF08241C)
-val ForestEmerald = Color(0xFF145341)
-val SoftEmeraldTint = Color(0xFFE3EFEA)
+// NOOR AL-HIDAYAH — Luxury Islamic Lifestyle Palette
+// Deep Emerald Green, Dark Forest Green, Matte Black, Premium Champagne Gold, Soft Ivory White
 
-val SoftGold = Color(0xFFE5C158)
-val WarmGold = Color(0xFFC9A23F)
-val DeepGold = Color(0xFF9C7A1F)
-val PaleGoldTint = Color(0xFFFBF3DC)
+val MatteBlack = Color(0xFF090C0B)
+val ObsidianSurface = Color(0xFF101614)
+val ObsidianElevated = Color(0xFF161F1C)
+val ObsidianBorder = Color(0xFF26332E)
 
-val CreamWhite = Color(0xFFFAF6EE)
-val WarmSand = Color(0xFFF2ECE0)
-val CardCream = Color(0xFFFFFFFF)
+val DarkForestGreen = Color(0xFF041A14)
+val DeepEmerald = Color(0xFF062C22)
+val MatteDarkGreen = Color(0xFF041A14)
+val ForestEmerald = Color(0xFF0E4234)
+val RichEmerald = Color(0xFF135241)
+val SoftEmeraldTint = Color(0xFFE7EFEA)
 
-val ObsidianGreen = Color(0xFF061611)
-val DarkSurfaceGreen = Color(0xFF0D231C)
-val DarkCardGreen = Color(0xFF133027)
-val DarkBorderGreen = Color(0xFF214A3D)
+val ChampagneGold = Color(0xFFE0C37B)
+val ChampagneHighlight = Color(0xFFF1DBA2)
+val SoftGold = Color(0xFFE0C37B)
+val WarmGold = Color(0xFFC9A75A)
+val DeepGold = Color(0xFF8E702E)
+val AntiqueGold = Color(0xFFA6863E)
+val PaleGoldTint = Color(0xFFF8F0DC)
 
-val TextPrimaryLight = Color(0xFF12231D)
-val TextSecondaryLight = Color(0xFF4A635A)
-val TextPrimaryDark = Color(0xFFF4EFE4)
-val TextSecondaryDark = Color(0xFFB3C7BE)
+val SoftIvory = Color(0xFFF7F3EA)
+val CreamWhite = Color(0xFFF7F3EA)
+val WarmSand = Color(0xFFEDE7D8)
+val CardCream = Color(0xFFFFFDFA)
+val IvoryBorder = Color(0xFFE0D7C5)
 
-val SuccessGreen = Color(0xFF1F7A53)
-val WarningAmber = Color(0xFFD9822B)
-val ErrorCrimson = Color(0xFFB3261E)
+val ObsidianGreen = MatteBlack
+val DarkSurfaceGreen = ObsidianSurface
+val DarkCardGreen = Color(0xFF11221D)
+val DarkBorderGreen = Color(0xFF253C34)
+
+val TextPrimaryLight = Color(0xFF0E1B16)
+val TextSecondaryLight = Color(0xFF4F625B)
+val TextPrimaryDark = Color(0xFFF5F0E4)
+val TextSecondaryDark = Color(0xFFABA79A)
+
+val SuccessGreen = Color(0xFF2E936C)
+val WarningAmber = Color(0xFFD69A42)
+val ErrorCrimson = Color(0xFFBC3C35)

@@ -48,6 +48,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notifications.MidnightRefreshReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notifications.BootRescheduleReceiver"
             android:exported="false">
             <intent-filter>
@@ -60,6 +64,11 @@
 
         <service
             android:name=".audio.QuranAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".notifications.AzanPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
     </application>

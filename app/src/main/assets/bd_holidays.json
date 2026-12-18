@@ -1,0 +1,17 @@
+{
+  "holidays": [
+    {"month": 2, "day": 21, "titleEn": "International Mother Language Day", "titleBn": "শহীদ দিবস ও আন্তর্জাতিক মাতৃভাষা দিবস", "type": "FIXED_BD"},
+    {"month": 3, "day": 26, "titleEn": "Independence & National Day", "titleBn": "স্বাধীনতা ও জাতীয় দিবস", "type": "FIXED_BD"},
+    {"month": 4, "day": 14, "titleEn": "Pohela Boishakh (Bengali New Year)", "titleBn": "পহেলা বৈশাখ (বাংলা নববর্ষ)", "type": "FIXED_BD"},
+    {"month": 5, "day": 1, "titleEn": "May Day (Labour Day)", "titleBn": "মে দিবস (মহান শ্রম দিবস)", "type": "FIXED_BD"},
+    {"month": 8, "day": 5, "titleEn": "July Uprising Day", "titleBn": "জুলাই গণ-অভ্যুত্থান দিবস", "type": "FIXED_BD"},
+    {"month": 12, "day": 16, "titleEn": "Victory Day of Bangladesh", "titleBn": "মহান বিজয় দিবস", "type": "FIXED_BD"},
+    {"month": 12, "day": 25, "titleEn": "Christmas Day", "titleBn": "বড়দিন", "type": "FIXED_BD"},
+    {"month": 0, "day": 0, "titleEn": "Shab-e-Barat (Mid-Sha'ban) — Moon Sighting", "titleBn": "শবে বরাত (চাঁদ দেখা সাপেক্ষে)", "type": "ISLAMIC_EST", "hijri": "15 Sha'ban"},
+    {"month": 0, "day": 0, "titleEn": "Laylat al-Qadr (27 Ramadan Est.)", "titleBn": "শবে কদর (২৭ রমযান আনুমানিক)", "type": "ISLAMIC_EST", "hijri": "27 Ramadan"},
+    {"month": 0, "day": 0, "titleEn": "Eid-ul-Fitr (3 Days BD Holiday Est.)", "titleBn": "পবিত্র ঈদুল ফিতর (চাঁদ দেখা সাপেক্ষে)", "type": "ISLAMIC_EST", "hijri": "1 Shawwal"},
+    {"month": 0, "day": 0, "titleEn": "Eid-ul-Adha (3 Days BD Holiday Est.)", "titleBn": "পবিত্র ঈদুল আযহা (চাঁদ দেখা সাপেক্ষে)", "type": "ISLAMIC_EST", "hijri": "10 Dhu al-Hijjah"},
+    {"month": 0, "day": 0, "titleEn": "Ashura (10 Muharram Est.)", "titleBn": "পবিত্র আশুরা (১০ মুহাররম)", "type": "ISLAMIC_EST", "hijri": "10 Muharram"},
+    {"month": 0, "day": 0, "titleEn": "Eid-e-Milad-un-Nabi (12 Rabi al-Awwal Est.)", "titleBn": "ঈদে মিলাদুন্নবী (সা.) (১২ রবিউল আউয়াল)", "type": "ISLAMIC_EST", "hijri": "12 Rabi al-Awwal"}
+  ]
+}

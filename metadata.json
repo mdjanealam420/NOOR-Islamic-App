@@ -1,6 +1,6 @@
 {
-  "name": "NOOR",
-  "description": "NOOR – Islamic Prayer Companion for Salah, Quran, Qibla, Tasbih, Dua, and Ramadan.",
+  "name": "NOOR AL-HIDAYAH",
+  "description": "NOOR AL-HIDAYAH (نور الهداية) — Your Complete Islamic Life Companion by MD. Jane Alam. Accurate prayer times, real Azan, Qibla compass, full 114-Surah Quran, Duas, Salah Guide, Hijri Calendar, Tasbih, Zakat, and daily auto-updates.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

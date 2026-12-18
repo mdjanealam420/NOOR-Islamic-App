@@ -7,54 +7,52 @@ import org.json.JSONObject
 
 class BundledContentRepository(private val context: Context) {
 
-    @Volatile
-    private var cachedSurahs: List<SurahItem>? = null
+    @Volatile private var cachedSurahs: List<SurahItem>? = null
+    @Volatile private var cachedDuas: List<DuaItem>? = null
+    @Volatile private var cachedAsmaNames: List<AsmaNameItem>? = null
+    @Volatile private var cachedCities: List<CityOption>? = null
+    @Volatile private var cachedHadiths: List<HadithItem>? = null
+    @Volatile private var cachedHolidays: List<HolidayItem>? = null
 
-    @Volatile
-    private var cachedDuas: List<DuaItem>? = null
-
-    @Volatile
-    private var cachedAsmaNames: List<AsmaNameItem>? = null
-
-    @Volatile
-    private var cachedCities: List<CityOption>? = null
-
-    suspend fun getJuzAmmaSurahs(): List<SurahItem> = cachedSurahs ?: withContext(Dispatchers.IO) {
+    suspend fun getAllSurahs(): List<SurahItem> = cachedSurahs ?: withContext(Dispatchers.IO) {
         cachedSurahs?.let { return@withContext it }
-        val jsonStr = context.assets.open("juz_amma.json").bufferedReader().use { it.readText() }
-        val root = JSONObject(jsonStr)
-        val surahsArr = root.getJSONArray("surahs")
-        val list = ArrayList<SurahItem>(surahsArr.length())
-        for (i in 0 until surahsArr.length()) {
-            val sObj = surahsArr.getJSONObject(i)
-            val ayahsArr = sObj.getJSONArray("ayahs")
+        val jsonStr = context.assets.open("quran_full.json").bufferedReader().use { it.readText() }
+        val arr = JSONObject(jsonStr).getJSONArray("s")
+        val list = ArrayList<SurahItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val sObj = arr.getJSONObject(i)
+            val sNum = sObj.getInt("n")
+            val ayahsArr = sObj.getJSONArray("ay")
             val ayahs = ArrayList<AyahItem>(ayahsArr.length())
             for (j in 0 until ayahsArr.length()) {
                 val aObj = ayahsArr.getJSONObject(j)
+                val gNum = aObj.getInt("g")
                 ayahs.add(
                     AyahItem(
-                        numberInSurah = aObj.getInt("numberInSurah"),
-                        globalNumber = aObj.getInt("globalNumber"),
-                        arabic = aObj.getString("arabic"),
-                        bnPronunciation = aObj.getString("bnPronunciation"),
-                        bnTranslation = aObj.getString("bnTranslation"),
-                        enTransliteration = aObj.getString("enTransliteration"),
-                        enTranslation = aObj.getString("enTranslation"),
-                        audioUrl = aObj.getString("audioUrl")
+                        numberInSurah = aObj.getInt("n"),
+                        globalNumber = gNum,
+                        juz = aObj.optInt("j", sObj.optInt("jz", 1)),
+                        arabic = aObj.getString("a"),
+                        bnPronunciation = aObj.getString("p"),
+                        bnTranslation = aObj.getString("b"),
+                        enTransliteration = aObj.getString("p"),
+                        enTranslation = aObj.getString("e"),
+                        audioUrl = "https://cdn.islamic.network/quran/audio/128/ar.alafasy/$gNum.mp3"
                     )
                 )
             }
             list.add(
                 SurahItem(
-                    number = sObj.getInt("number"),
-                    arabicName = sObj.getString("arabicName"),
-                    englishName = sObj.getString("englishName"),
-                    englishNameTranslation = sObj.getString("englishNameTranslation"),
-                    bengaliName = sObj.getString("bengaliName"),
-                    bengaliMeaning = sObj.getString("bengaliMeaning"),
-                    revelationType = sObj.getString("revelationType"),
-                    numberOfAyahs = sObj.getInt("numberOfAyahs"),
-                    surahAudioUrl = sObj.getString("surahAudioUrl"),
+                    number = sNum,
+                    arabicName = sObj.getString("an"),
+                    englishName = sObj.getString("en"),
+                    englishNameTranslation = sObj.getString("et"),
+                    bengaliName = sObj.getString("bn"),
+                    bengaliMeaning = sObj.getString("et"),
+                    revelationType = sObj.getString("rt"),
+                    numberOfAyahs = sObj.getInt("c"),
+                    juzStart = sObj.optInt("jz", 1),
+                    surahAudioUrl = "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/$sNum.mp3",
                     ayahs = ayahs
                 )
             )
@@ -63,9 +61,11 @@ class BundledContentRepository(private val context: Context) {
         list
     }
 
-    suspend fun getSurahByNumber(number: Int): SurahItem? {
-        return getJuzAmmaSurahs().firstOrNull { it.number == number }
-    }
+    suspend fun getJuzAmmaSurahs(): List<SurahItem> =
+        getAllSurahs().filter { it.number >= 78 }
+
+    suspend fun getSurahByNumber(number: Int): SurahItem? =
+        getAllSurahs().firstOrNull { it.number == number }
 
     suspend fun getDuas(): List<DuaItem> = cachedDuas ?: withContext(Dispatchers.IO) {
         cachedDuas?.let { return@withContext it }
@@ -136,6 +136,49 @@ class BundledContentRepository(private val context: Context) {
             )
         }
         cachedCities = list
+        list
+    }
+
+    suspend fun getDailyHadiths(): List<HadithItem> = cachedHadiths ?: withContext(Dispatchers.IO) {
+        cachedHadiths?.let { return@withContext it }
+        val jsonStr = context.assets.open("hadith_daily.json").bufferedReader().use { it.readText() }
+        val arr = JSONObject(jsonStr).getJSONArray("hadiths")
+        val list = ArrayList<HadithItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            list.add(
+                HadithItem(
+                    id = o.getInt("id"),
+                    arabic = o.getString("arabic"),
+                    bn = o.getString("bn"),
+                    en = o.getString("en"),
+                    reference = o.getString("reference")
+                )
+            )
+        }
+        cachedHadiths = list
+        list
+    }
+
+    suspend fun getBangladeshHolidays(): List<HolidayItem> = cachedHolidays ?: withContext(Dispatchers.IO) {
+        cachedHolidays?.let { return@withContext it }
+        val jsonStr = context.assets.open("bd_holidays.json").bufferedReader().use { it.readText() }
+        val arr = JSONObject(jsonStr).getJSONArray("holidays")
+        val list = ArrayList<HolidayItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            list.add(
+                HolidayItem(
+                    month = o.getInt("month"),
+                    day = o.getInt("day"),
+                    titleEn = o.getString("titleEn"),
+                    titleBn = o.getString("titleBn"),
+                    type = o.getString("type"),
+                    hijriLabel = o.optString("hijri", "")
+                )
+            )
+        }
+        cachedHolidays = list
         list
     }
 }

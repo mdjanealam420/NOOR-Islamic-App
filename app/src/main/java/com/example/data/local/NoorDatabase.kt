@@ -8,17 +8,23 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         SalahRecordEntity::class,
+        MissedSalahEntity::class,
+        CachedPrayerDayEntity::class,
+        NotificationLogEntity::class,
         TasbihStateEntity::class,
         TasbihHistoryEntity::class,
         QuranBookmarkEntity::class,
         FavoriteItemEntity::class,
         DuaProgressEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class NoorDatabase : RoomDatabase() {
     abstract fun salahDao(): SalahDao
+    abstract fun missedSalahDao(): MissedSalahDao
+    abstract fun cachedPrayerDao(): CachedPrayerDao
+    abstract fun notificationLogDao(): NotificationLogDao
     abstract fun tasbihDao(): TasbihDao
     abstract fun quranBookmarkDao(): QuranBookmarkDao
     abstract fun favoriteDao(): FavoriteDao
@@ -34,7 +40,10 @@ abstract class NoorDatabase : RoomDatabase() {
                     context.applicationContext,
                     NoorDatabase::class.java,
                     "noor_companion.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration(true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

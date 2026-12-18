@@ -16,55 +16,55 @@ import androidx.core.view.WindowCompat
 
 private val NoorLightColorScheme = lightColorScheme(
     primary = DeepEmerald,
-    onPrimary = Color.White,
+    onPrimary = SoftIvory,
     primaryContainer = SoftEmeraldTint,
-    onPrimaryContainer = MatteDarkGreen,
+    onPrimaryContainer = DarkForestGreen,
     secondary = WarmGold,
-    onSecondary = MatteDarkGreen,
+    onSecondary = MatteBlack,
     secondaryContainer = PaleGoldTint,
     onSecondaryContainer = DeepGold,
     tertiary = ForestEmerald,
-    onTertiary = Color.White,
-    background = CreamWhite,
+    onTertiary = SoftIvory,
+    background = SoftIvory,
     onBackground = TextPrimaryLight,
     surface = CardCream,
     onSurface = TextPrimaryLight,
     surfaceVariant = WarmSand,
     onSurfaceVariant = TextSecondaryLight,
-    outline = Color(0xFFD5DFDA),
-    outlineVariant = Color(0xFFE7EDE9),
+    outline = IvoryBorder,
+    outlineVariant = Color(0xFFEBE4D6),
     error = ErrorCrimson,
     onError = Color.White
 )
 
 private val NoorDarkColorScheme = darkColorScheme(
-    primary = SoftGold,
-    onPrimary = MatteDarkGreen,
-    primaryContainer = ForestEmerald,
-    onPrimaryContainer = CreamWhite,
+    primary = ChampagneGold,
+    onPrimary = MatteBlack,
+    primaryContainer = DeepEmerald,
+    onPrimaryContainer = SoftIvory,
     secondary = WarmGold,
-    onSecondary = MatteDarkGreen,
-    secondaryContainer = Color(0xFF2B2613),
-    onSecondaryContainer = SoftGold,
-    tertiary = Color(0xFF63B896),
-    onTertiary = ObsidianGreen,
-    background = ObsidianGreen,
+    onSecondary = MatteBlack,
+    secondaryContainer = Color(0xFF262013),
+    onSecondaryContainer = ChampagneHighlight,
+    tertiary = Color(0xFF5BB290),
+    onTertiary = MatteBlack,
+    background = MatteBlack,
     onBackground = TextPrimaryDark,
-    surface = DarkSurfaceGreen,
+    surface = ObsidianSurface,
     onSurface = TextPrimaryDark,
     surfaceVariant = DarkCardGreen,
     onSurfaceVariant = TextSecondaryDark,
-    outline = DarkBorderGreen,
-    outlineVariant = Color(0xFF18382E),
+    outline = ObsidianBorder,
+    outlineVariant = Color(0xFF1A2A24),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410)
 )
 
 val NoorShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(34.dp)
 )
 
 @Composable
@@ -78,7 +78,10 @@ fun NoorTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
             }
         }
     }

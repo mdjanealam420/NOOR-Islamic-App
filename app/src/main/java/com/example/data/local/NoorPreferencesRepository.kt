@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.prayer.AsrMadhab
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.map
 private val Context.noorDataStore: DataStore<Preferences> by preferencesDataStore(name = "noor_preferences")
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
-enum class NotificationSoundMode { ADHAN_CHIME, SYSTEM_SOUND, SILENT }
+enum class NotificationSoundMode { FULL_AZAN, ADHAN_CHIME, SYSTEM_SOUND, SILENT }
 
 data class UserPreferences(
     val language: AppLanguage = AppLanguage.BENGALI,
@@ -45,17 +46,20 @@ data class UserPreferences(
     val maghribNotify: Boolean = true,
     val ishaNotify: Boolean = true,
     val reminderBeforeMinutes: Int = 10,
-    val soundMode: NotificationSoundMode = NotificationSoundMode.ADHAN_CHIME,
+    val soundMode: NotificationSoundMode = NotificationSoundMode.FULL_AZAN,
     val arabicFontSizeSp: Float = 28f,
     val bnPronFontSizeSp: Float = 15f,
     val bnTransFontSizeSp: Float = 15f,
     val showBnPronunciation: Boolean = true,
     val showBnTranslation: Boolean = true,
     val showEnTranslation: Boolean = false,
-    val lastReadSurah: Int = 112,
+    val lastReadSurah: Int = 1,
     val lastReadAyah: Int = 1,
     val ramadanModeEnabled: Boolean = false,
-    val use24HourTime: Boolean = false
+    val use24HourTime: Boolean = false,
+    val lastSyncedMillis: Long = 0L,
+    val lastSyncedSource: String = "Offline Astronomical Calculation",
+    val lastFiredAlarmKey: String = ""
 ) {
     fun isPrayerNotifyEnabled(prayer: PrayerName): Boolean = when (prayer) {
         PrayerName.FAJR -> fajrNotify
@@ -63,7 +67,7 @@ data class UserPreferences(
         PrayerName.ASR -> asrNotify
         PrayerName.MAGHRIB -> maghribNotify
         PrayerName.ISHA -> ishaNotify
-        PrayerName.SUNRISE -> false
+        PrayerName.SUNRISE, PrayerName.SUNSET -> false
     }
 }
 
@@ -106,6 +110,9 @@ class NoorPreferencesRepository(private val context: Context) {
         val LAST_READ_AYAH = intPreferencesKey("last_read_ayah")
         val RAMADAN_MODE = booleanPreferencesKey("ramadan_mode")
         val USE_24H = booleanPreferencesKey("use_24h")
+        val LAST_SYNCED_MILLIS = longPreferencesKey("last_synced_millis")
+        val LAST_SYNCED_SOURCE = stringPreferencesKey("last_synced_source")
+        val LAST_FIRED_ALARM_KEY = stringPreferencesKey("last_fired_alarm_key")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.noorDataStore.data.map { prefs ->
@@ -143,17 +150,20 @@ class NoorPreferencesRepository(private val context: Context) {
             reminderBeforeMinutes = prefs[Keys.REMINDER_BEFORE_MIN] ?: 10,
             soundMode = prefs[Keys.SOUND_MODE]?.let {
                 runCatching { NotificationSoundMode.valueOf(it) }.getOrNull()
-            } ?: NotificationSoundMode.ADHAN_CHIME,
+            } ?: NotificationSoundMode.FULL_AZAN,
             arabicFontSizeSp = prefs[Keys.ARABIC_FONT_SP] ?: 28f,
             bnPronFontSizeSp = prefs[Keys.BN_PRON_FONT_SP] ?: 15f,
             bnTransFontSizeSp = prefs[Keys.BN_TRANS_FONT_SP] ?: 15f,
             showBnPronunciation = prefs[Keys.SHOW_BN_PRON] ?: true,
             showBnTranslation = prefs[Keys.SHOW_BN_TRANS] ?: true,
             showEnTranslation = prefs[Keys.SHOW_EN_TRANS] ?: false,
-            lastReadSurah = prefs[Keys.LAST_READ_SURAH] ?: 112,
+            lastReadSurah = prefs[Keys.LAST_READ_SURAH] ?: 1,
             lastReadAyah = prefs[Keys.LAST_READ_AYAH] ?: 1,
             ramadanModeEnabled = prefs[Keys.RAMADAN_MODE] ?: false,
-            use24HourTime = prefs[Keys.USE_24H] ?: false
+            use24HourTime = prefs[Keys.USE_24H] ?: false,
+            lastSyncedMillis = prefs[Keys.LAST_SYNCED_MILLIS] ?: 0L,
+            lastSyncedSource = prefs[Keys.LAST_SYNCED_SOURCE] ?: "Offline Astronomical Calculation",
+            lastFiredAlarmKey = prefs[Keys.LAST_FIRED_ALARM_KEY] ?: ""
         )
     }
 
@@ -206,7 +216,7 @@ class NoorPreferencesRepository(private val context: Context) {
         context.noorDataStore.edit {
             when (prayer) {
                 PrayerName.FAJR -> it[Keys.OFFSET_FAJR] = clamped
-                PrayerName.SUNRISE -> it[Keys.OFFSET_SUNRISE] = clamped
+                PrayerName.SUNRISE, PrayerName.SUNSET -> it[Keys.OFFSET_SUNRISE] = clamped
                 PrayerName.DHUHR -> it[Keys.OFFSET_DHUHR] = clamped
                 PrayerName.ASR -> it[Keys.OFFSET_ASR] = clamped
                 PrayerName.MAGHRIB -> it[Keys.OFFSET_MAGHRIB] = clamped
@@ -227,7 +237,7 @@ class NoorPreferencesRepository(private val context: Context) {
                 PrayerName.ASR -> it[Keys.NOTIFY_ASR] = enabled
                 PrayerName.MAGHRIB -> it[Keys.NOTIFY_MAGHRIB] = enabled
                 PrayerName.ISHA -> it[Keys.NOTIFY_ISHA] = enabled
-                PrayerName.SUNRISE -> Unit
+                PrayerName.SUNRISE, PrayerName.SUNSET -> Unit
             }
         }
     }
@@ -271,5 +281,16 @@ class NoorPreferencesRepository(private val context: Context) {
 
     suspend fun setUse24Hour(use24: Boolean) {
         context.noorDataStore.edit { it[Keys.USE_24H] = use24 }
+    }
+
+    suspend fun recordSyncMeta(timestamp: Long, source: String) {
+        context.noorDataStore.edit {
+            it[Keys.LAST_SYNCED_MILLIS] = timestamp
+            it[Keys.LAST_SYNCED_SOURCE] = source
+        }
+    }
+
+    suspend fun markAlarmFired(key: String) {
+        context.noorDataStore.edit { it[Keys.LAST_FIRED_ALARM_KEY] = key }
     }
 }

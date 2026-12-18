@@ -87,6 +87,11 @@ object HijriCalendarEngine {
         )
     }
 
+    fun hijriToGregorian(hijriYear: Int, hijriMonth: Int, hijriDay: Int, offsetDays: Int = 0): Triple<Int, Int, Int> {
+        val jd = hijriToJulianDay(hijriYear, hijriMonth, hijriDay) - offsetDays
+        return julianDayToGregorian(jd)
+    }
+
     fun daysInHijriMonth(hijriYear: Int, hijriMonth: Int): Int {
         // Odd months 30, even months 29, 12th month 30 in leap year
         return if (hijriMonth % 2 == 1) 30
@@ -95,6 +100,24 @@ object HijriCalendarEngine {
     }
 
     private fun isHijriLeapYear(year: Int): Boolean = ((11 * year + 14) % 30) < 11
+
+    private fun hijriToJulianDay(y: Int, m: Int, d: Int): Int {
+        return ((11 * y + 3) / 30) + 354 * y + 30 * m - ((m - 1) / 2) + d + 1948440 - 385
+    }
+
+    private fun julianDayToGregorian(jd: Int): Triple<Int, Int, Int> {
+        val l0 = jd + 68569
+        val n = (4 * l0) / 146097
+        val l1 = l0 - (146097 * n + 3) / 4
+        val i = (4000 * (l1 + 1)) / 1461001
+        val l2 = l1 - (1461 * i) / 4 + 31
+        val j = (80 * l2) / 2447
+        val day = l2 - (2447 * j) / 80
+        val l3 = j / 11
+        val month = j + 2 - 12 * l3
+        val year = 100 * (n - 49) + i + l3
+        return Triple(year, month, day)
+    }
 
     private fun gregorianToJulianDay(y: Int, m: Int, d: Int): Int {
         var year = y

@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,20 +18,15 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,12 +43,18 @@ import com.example.domain.prayer.toBengaliDigits
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
 import com.example.ui.components.AyahNumberMedallion
+import com.example.ui.components.IslamicGeometricOverlay
+import com.example.ui.components.LuxuryCard
+import com.example.ui.components.LuxurySubScreenHeader
+import com.example.ui.components.SanctuaryDarkCard
+import com.example.ui.components.isLuxuryDarkTheme
 import com.example.ui.theme.AmiriFontFamily
+import com.example.ui.theme.ChampagneGold
+import com.example.ui.theme.ChampagneHighlight
 import com.example.ui.theme.DeepEmerald
 import com.example.ui.theme.NotoBengaliFontFamily
-import com.example.ui.theme.SoftGold
+import com.example.ui.theme.SoftIvory
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AsmaUlHusnaScreen(
     names: List<AsmaNameItem>,
@@ -64,6 +65,7 @@ fun AsmaUlHusnaScreen(
 ) {
     val strings = LocalNoorStrings.current
     val isBn = language == AppLanguage.BENGALI
+    val isDark = isLuxuryDarkTheme()
     var query by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
     var readingMode by remember { mutableStateOf(false) }
@@ -86,26 +88,23 @@ fun AsmaUlHusnaScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        TopAppBar(
-            title = { Text(strings.names99, fontWeight = FontWeight.Bold) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            },
+        LuxurySubScreenHeader(
+            title = strings.names99,
+            arabicTitle = "أسماء الله الحسنى",
+            onBack = onBack,
             actions = {
                 IconButton(onClick = { readingMode = !readingMode }) {
                     Icon(
                         Icons.Outlined.AutoStories,
                         contentDescription = "Reading Mode",
-                        tint = if (readingMode) SoftGold else MaterialTheme.colorScheme.onSurface
+                        tint = if (readingMode) ChampagneHighlight else SoftIvory.copy(alpha = 0.78f)
                     )
                 }
                 IconButton(onClick = { favoritesOnly = !favoritesOnly }) {
                     Icon(
                         imageVector = if (favoritesOnly) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = strings.favorites,
-                        tint = if (favoritesOnly) SoftGold else MaterialTheme.colorScheme.onSurface
+                        tint = if (favoritesOnly) ChampagneHighlight else SoftIvory.copy(alpha = 0.78f)
                     )
                 }
             }
@@ -122,59 +121,66 @@ fun AsmaUlHusnaScreen(
             ) {
                 HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { idx ->
                     val item = filtered[idx]
-                    Card(
+                    SanctuaryDarkCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = CardDefaults.cardColors(containerColor = DeepEmerald)
+                        cornerRadius = 32.dp
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            AyahNumberMedallion(
-                                numberText = if (isBn) toBengaliDigits(item.number) else item.number.toString(),
-                                textColor = SoftGold
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            IslamicGeometricOverlay(
+                                modifier = Modifier.matchParentSize(),
+                                lineColor = ChampagneGold.copy(alpha = 0.08f),
+                                cellSizeDp = 56.dp
                             )
-                            Spacer(modifier = Modifier.height(24.dp))
-                            Text(
-                                text = item.arabic,
-                                fontFamily = AmiriFontFamily,
-                                fontSize = 52.sp,
-                                color = SoftGold,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = if (isBn) item.bnPronunciation else item.transliteration,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = if (isBn) item.bnMeaning else item.enMeaning,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = if (isBn) NotoBengaliFontFamily else MaterialTheme.typography.titleMedium.fontFamily,
-                                color = Color.White.copy(alpha = 0.88f),
-                                textAlign = TextAlign.Center
-                            )
-                            if (isBn) {
-                                Spacer(modifier = Modifier.height(6.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(36.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                AyahNumberMedallion(
+                                    numberText = if (isBn) toBengaliDigits(item.number) else item.number.toString(),
+                                    accentColor = ChampagneGold,
+                                    textColor = ChampagneHighlight
+                                )
+                                Spacer(modifier = Modifier.height(28.dp))
                                 Text(
-                                    text = item.enMeaning,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.7f),
+                                    text = item.arabic,
+                                    fontFamily = AmiriFontFamily,
+                                    fontSize = 56.sp,
+                                    color = ChampagneHighlight,
                                     textAlign = TextAlign.Center
                                 )
+                                Spacer(modifier = Modifier.height(18.dp))
+                                Text(
+                                    text = if (isBn) item.bnPronunciation else item.transliteration,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = SoftIvory,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = if (isBn) item.bnMeaning else item.enMeaning,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = if (isBn) NotoBengaliFontFamily else MaterialTheme.typography.titleMedium.fontFamily,
+                                    color = ChampagneGold.copy(alpha = 0.92f),
+                                    textAlign = TextAlign.Center
+                                )
+                                if (isBn) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = item.enMeaning,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = SoftIvory.copy(alpha = 0.7f),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = if (isBn) "বামে/ডানে সোয়াইপ করুন" else "Swipe left or right",
                     style = MaterialTheme.typography.bodyMedium,
@@ -191,55 +197,54 @@ fun AsmaUlHusnaScreen(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = if (isDark) ChampagneGold else DeepEmerald) },
                         placeholder = { Text(if (isBn) "নাম বা অর্থ খুঁজুন..." else "Search 99 Names...") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         singleLine = true
                     )
                 }
 
                 items(filtered, key = { it.number }) { item ->
                     val isFav = favoriteIds.contains(item.number.toString())
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
+                    LuxuryCard(cornerRadius = 22.dp) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AyahNumberMedallion(
                                 numberText = if (isBn) toBengaliDigits(item.number) else item.number.toString(),
-                                textColor = MaterialTheme.colorScheme.primary
+                                accentColor = ChampagneGold,
+                                textColor = if (isDark) ChampagneHighlight else DeepEmerald
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (isBn) item.bnPronunciation else item.transliteration,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) SoftIvory else DeepEmerald
                                 )
                                 Text(
                                     text = if (isBn) item.bnMeaning else item.enMeaning,
                                     fontFamily = if (isBn) NotoBengaliFontFamily else MaterialTheme.typography.bodyMedium.fontFamily,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Text(
                                 text = item.arabic,
                                 fontFamily = AmiriFontFamily,
-                                fontSize = 24.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                fontSize = 26.sp,
+                                color = if (isDark) ChampagneHighlight else DeepEmerald
                             )
                             IconButton(onClick = { onToggleFavorite(item, isFav) }) {
                                 Icon(
                                     imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                                     contentDescription = "Favorite",
-                                    tint = if (isFav) SoftGold else MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = if (isFav) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
