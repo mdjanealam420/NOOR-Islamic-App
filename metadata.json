@@ -1,0 +1,8 @@
+{
+  "name": "NOOR",
+  "description": "NOOR – Islamic Prayer Companion for Salah, Quran, Qibla, Tasbih, Dua, and Ramadan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

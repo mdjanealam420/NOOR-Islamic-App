@@ -1,0 +1,467 @@
+package com.example.ui
+
+import android.annotation.SuppressLint
+import android.app.Application
+import android.location.Geocoder
+import android.os.Build
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.NoorApplication
+import com.example.audio.AudioPlaybackState
+import com.example.data.assets.AsmaNameItem
+import com.example.data.assets.CityOption
+import com.example.data.assets.DuaItem
+import com.example.data.assets.SurahItem
+import com.example.data.local.NotificationSoundMode
+import com.example.data.local.QuranBookmarkEntity
+import com.example.data.local.SalahRecordEntity
+import com.example.data.local.TasbihHistoryEntity
+import com.example.data.local.TasbihStateEntity
+import com.example.data.local.ThemeMode
+import com.example.data.local.UserPreferences
+import com.example.domain.prayer.AsrMadhab
+import com.example.domain.prayer.DailyPrayerTimes
+import com.example.domain.prayer.HijriCalendarEngine
+import com.example.domain.prayer.HijriDate
+import com.example.domain.prayer.PrayerCalculationMethod
+import com.example.domain.prayer.PrayerCalculator
+import com.example.domain.prayer.PrayerName
+import com.example.domain.prayer.PrayerStatusInfo
+import com.example.domain.qibla.CompassReading
+import com.example.domain.qibla.CompassSensorManager
+import com.example.domain.qibla.QiblaCalculator
+import com.example.i18n.AppLanguage
+import com.example.notifications.PrayerAlarmScheduler
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+data class PrayerDashboardState(
+    val nowMillis: Long,
+    val todayTimes: DailyPrayerTimes,
+    val tomorrowTimes: DailyPrayerTimes,
+    val status: PrayerStatusInfo,
+    val hijriDate: HijriDate,
+    val qiblaBearing: Double,
+    val distanceToKaabaKm: Double
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NoorViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as NoorApplication
+    private val prefsRepo = app.preferencesRepository
+    private val contentRepo = app.bundledContentRepository
+    private val repo = app.noorRepository
+    val audioManager = app.audioManager
+    private val compassManager = CompassSensorManager(application)
+
+    val prefs: StateFlow<UserPreferences> = prefsRepo.preferencesFlow.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        UserPreferences()
+    )
+
+    private val _nowMillis = MutableStateFlow(System.currentTimeMillis())
+    val nowMillis: StateFlow<Long> = _nowMillis.asStateFlow()
+
+    private val _surahs = MutableStateFlow<List<SurahItem>>(emptyList())
+    val surahs: StateFlow<List<SurahItem>> = _surahs.asStateFlow()
+
+    private val _duas = MutableStateFlow<List<DuaItem>>(emptyList())
+    val duas: StateFlow<List<DuaItem>> = _duas.asStateFlow()
+
+    private val _asmaNames = MutableStateFlow<List<AsmaNameItem>>(emptyList())
+    val asmaNames: StateFlow<List<AsmaNameItem>> = _asmaNames.asStateFlow()
+
+    private val _cities = MutableStateFlow<List<CityOption>>(emptyList())
+    val cities: StateFlow<List<CityOption>> = _cities.asStateFlow()
+
+    private val _locationStatusMessage = MutableStateFlow<String?>(null)
+    val locationStatusMessage: StateFlow<String?> = _locationStatusMessage.asStateFlow()
+
+    val todaySalah: StateFlow<SalahRecordEntity> = repo.observeSalahForToday().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        SalahRecordEntity(repo.todayDateKey())
+    )
+
+    val allSalahRecords: StateFlow<List<SalahRecordEntity>> = repo.observeAllSalahRecords().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    val tasbihStates: StateFlow<List<TasbihStateEntity>> = repo.observeTasbihStates().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    val tasbihHistory: StateFlow<List<TasbihHistoryEntity>> = repo.observeTasbihHistory().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    val todayTasbihTotal: StateFlow<Int> = repo.observeTodayTasbihTotal().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        0
+    )
+
+    val quranBookmarks: StateFlow<List<QuranBookmarkEntity>> = repo.observeQuranBookmarks().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
+
+    val favoriteSurahs: StateFlow<Set<String>> = repo.observeFavorites("SURAH").stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptySet()
+    )
+
+    val favoriteDuas: StateFlow<Set<String>> = repo.observeFavorites("DUA").stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptySet()
+    )
+
+    val favoriteNames99: StateFlow<Set<String>> = repo.observeFavorites("NAME99").stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptySet()
+    )
+
+    val duaReadCounts: StateFlow<Map<String, Int>> = repo.observeDuaReadCounts().stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyMap()
+    )
+
+    val audioState: StateFlow<AudioPlaybackState> = audioManager.playbackState
+    val downloadedSurahs: StateFlow<Set<Int>> = audioManager.downloadedSurahs
+    val downloadProgress: StateFlow<Map<Int, Float>> = audioManager.downloadProgress
+
+    val compassReading: StateFlow<CompassReading> = prefs.flatMapLatest { p ->
+        compassManager.observeAzimuth(p.latitude, p.longitude)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        CompassReading(0f, com.example.domain.qibla.CompassAccuracy.MEDIUM, true)
+    )
+
+    val dashboardState: StateFlow<PrayerDashboardState> = combine(prefs, _nowMillis) { p, now ->
+        computeDashboard(p, now)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        computeDashboard(UserPreferences(), System.currentTimeMillis())
+    )
+
+    init {
+        viewModelScope.launch {
+            _surahs.value = contentRepo.getJuzAmmaSurahs()
+            _duas.value = contentRepo.getDuas()
+            _asmaNames.value = contentRepo.getAsmaUlHusna()
+            _cities.value = contentRepo.getCities()
+        }
+        viewModelScope.launch {
+            while (true) {
+                _nowMillis.value = System.currentTimeMillis()
+                delay(1000L)
+            }
+        }
+    }
+
+    private fun computeDashboard(p: UserPreferences, now: Long): PrayerDashboardState {
+        val tz = TimeZone.getTimeZone(p.timezoneId)
+        val calToday = Calendar.getInstance(tz).apply { timeInMillis = now }
+        val calTomorrow = (calToday.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+
+        val todayTimes = PrayerCalculator.calculateForDate(
+            year = calToday.get(Calendar.YEAR),
+            month = calToday.get(Calendar.MONTH) + 1,
+            day = calToday.get(Calendar.DAY_OF_MONTH),
+            latitude = p.latitude,
+            longitude = p.longitude,
+            timezoneId = p.timezoneId,
+            method = p.calculationMethod,
+            madhab = p.asrMadhab,
+            offsets = p.offsets
+        )
+        val tomorrowTimes = PrayerCalculator.calculateForDate(
+            year = calTomorrow.get(Calendar.YEAR),
+            month = calTomorrow.get(Calendar.MONTH) + 1,
+            day = calTomorrow.get(Calendar.DAY_OF_MONTH),
+            latitude = p.latitude,
+            longitude = p.longitude,
+            timezoneId = p.timezoneId,
+            method = p.calculationMethod,
+            madhab = p.asrMadhab,
+            offsets = p.offsets
+        )
+        val status = PrayerCalculator.computeStatus(now, todayTimes, tomorrowTimes)
+        val hijri = HijriCalendarEngine.gregorianToHijri(now, p.timezoneId, p.hijriOffsetDays)
+        val bearing = QiblaCalculator.calculateBearingDegrees(p.latitude, p.longitude)
+        val dist = QiblaCalculator.distanceToKaabaKm(p.latitude, p.longitude)
+
+        return PrayerDashboardState(
+            nowMillis = now,
+            todayTimes = todayTimes,
+            tomorrowTimes = tomorrowTimes,
+            status = status,
+            hijriDate = hijri,
+            qiblaBearing = bearing,
+            distanceToKaabaKm = dist
+        )
+    }
+
+    fun getMonthlyTimetable(year: Int, month: Int): List<DailyPrayerTimes> {
+        val p = prefs.value
+        return PrayerCalculator.calculateMonthlyTimetable(
+            year = year,
+            month = month,
+            latitude = p.latitude,
+            longitude = p.longitude,
+            timezoneId = p.timezoneId,
+            method = p.calculationMethod,
+            madhab = p.asrMadhab,
+            offsets = p.offsets
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    fun detectGpsLocation() {
+        val fused = LocationServices.getFusedLocationProviderClient(app)
+        val cts = CancellationTokenSource()
+        _locationStatusMessage.value = "Locating..."
+        fused.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
+            .addOnSuccessListener { loc ->
+                if (loc != null) {
+                    viewModelScope.launch {
+                        val tzId = TimeZone.getDefault().id
+                        val cityLabel = resolveCityName(loc.latitude, loc.longitude)
+                        prefsRepo.setLocation(
+                            cityEn = cityLabel,
+                            cityBn = cityLabel,
+                            lat = loc.latitude,
+                            lng = loc.longitude,
+                            timezoneId = tzId,
+                            useGps = true
+                        )
+                        PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+                        _locationStatusMessage.value = "Updated via GPS: $cityLabel"
+                    }
+                } else {
+                    _locationStatusMessage.value = "GPS signal unavailable. Please select a city."
+                }
+            }
+            .addOnFailureListener {
+                _locationStatusMessage.value = "Location unavailable. Using selected city."
+            }
+    }
+
+    private suspend fun resolveCityName(lat: Double, lng: Double): String = withContext(Dispatchers.IO) {
+        runCatching {
+            val geocoder = Geocoder(app, Locale.getDefault())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                val list = geocoder.getFromLocation(lat, lng, 1)
+                list?.firstOrNull()?.locality ?: list?.firstOrNull()?.adminArea
+            } else {
+                @Suppress("DEPRECATION")
+                val list = geocoder.getFromLocation(lat, lng, 1)
+                list?.firstOrNull()?.locality ?: list?.firstOrNull()?.adminArea
+            }
+        }.getOrNull() ?: String.format(Locale.ENGLISH, "%.2f°, %.2f°", lat, lng)
+    }
+
+    fun clearLocationStatus() {
+        _locationStatusMessage.value = null
+    }
+
+    fun selectCity(city: CityOption) {
+        viewModelScope.launch {
+            prefsRepo.setLocation(
+                cityEn = city.nameEn,
+                cityBn = city.nameBn,
+                lat = city.lat,
+                lng = city.lng,
+                timezoneId = city.tz,
+                useGps = false
+            )
+            prefsRepo.setCalculationMethod(PrayerCalculationMethod.fromId(city.defaultMethodId))
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch { prefsRepo.setLanguage(language) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { prefsRepo.setThemeMode(mode) }
+    }
+
+    fun setQuranNightMode(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setQuranNightMode(enabled) }
+    }
+
+    fun setCalculationMethod(method: PrayerCalculationMethod) {
+        viewModelScope.launch {
+            prefsRepo.setCalculationMethod(method)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setAsrMadhab(madhab: AsrMadhab) {
+        viewModelScope.launch {
+            prefsRepo.setAsrMadhab(madhab)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setHijriOffset(days: Int) {
+        viewModelScope.launch { prefsRepo.setHijriOffset(days) }
+    }
+
+    fun setPrayerOffset(prayer: PrayerName, minutes: Int) {
+        viewModelScope.launch {
+            prefsRepo.setPrayerOffset(prayer, minutes)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setNotificationsEnabled(enabled)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setPrayerNotify(prayer: PrayerName, enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setPrayerNotify(prayer, enabled)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setReminderBeforeMinutes(minutes: Int) {
+        viewModelScope.launch {
+            prefsRepo.setReminderBeforeMinutes(minutes)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setSoundMode(mode: NotificationSoundMode) {
+        viewModelScope.launch {
+            prefsRepo.setSoundMode(mode)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setUse24Hour(use24: Boolean) {
+        viewModelScope.launch { prefsRepo.setUse24Hour(use24) }
+    }
+
+    fun setRamadanMode(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setRamadanMode(enabled) }
+    }
+
+    fun updateQuranTypography(
+        arabicSp: Float,
+        bnPronSp: Float,
+        bnTransSp: Float,
+        showBnPron: Boolean,
+        showBnTrans: Boolean,
+        showEnTrans: Boolean
+    ) {
+        viewModelScope.launch {
+            prefsRepo.setQuranTypography(arabicSp, bnPronSp, bnTransSp, showBnPron, showBnTrans, showEnTrans)
+        }
+    }
+
+    fun saveLastRead(surahNumber: Int, ayahNumber: Int) {
+        viewModelScope.launch { prefsRepo.setLastReadPosition(surahNumber, ayahNumber) }
+    }
+
+    fun toggleTodaySalah(prayer: PrayerName) {
+        viewModelScope.launch { repo.toggleSalah(repo.todayDateKey(), prayer) }
+    }
+
+    fun toggleSalahForDate(dateKey: String, prayer: PrayerName) {
+        viewModelScope.launch { repo.toggleSalah(dateKey, prayer) }
+    }
+
+    fun toggleTodayFasting() {
+        viewModelScope.launch { repo.toggleRamadanFasting(repo.todayDateKey()) }
+    }
+
+    fun incrementTasbih(dhikrId: String, onTargetReached: () -> Unit) {
+        viewModelScope.launch {
+            val hit = repo.incrementTasbih(dhikrId)
+            if (hit) onTargetReached()
+        }
+    }
+
+    fun undoTasbih(dhikrId: String) {
+        viewModelScope.launch { repo.undoTasbih(dhikrId) }
+    }
+
+    fun resetTasbih(dhikrId: String) {
+        viewModelScope.launch { repo.resetTasbih(dhikrId) }
+    }
+
+    fun setTasbihTarget(dhikrId: String, target: Int) {
+        viewModelScope.launch { repo.setTasbihTarget(dhikrId, target) }
+    }
+
+    fun addCustomDhikr(title: String, arabic: String, target: Int, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val id = repo.addCustomDhikr(title, arabic, target)
+            onCreated(id)
+        }
+    }
+
+    fun toggleQuranBookmark(surah: SurahItem, ayahNumber: Int, arabicPreview: String, currentlyBookmarked: Boolean) {
+        viewModelScope.launch {
+            repo.toggleQuranBookmark(
+                surahNumber = surah.number,
+                ayahNumber = ayahNumber,
+                surahNameEn = surah.englishName,
+                surahNameBn = surah.bengaliName,
+                arabicPreview = arabicPreview,
+                currentlyBookmarked = currentlyBookmarked
+            )
+        }
+    }
+
+    fun toggleFavorite(type: String, itemId: String, title: String, currentlyFavorite: Boolean) {
+        viewModelScope.launch { repo.toggleFavorite(type, itemId, title, currentlyFavorite) }
+    }
+
+    fun incrementDuaRead(duaId: String) {
+        viewModelScope.launch { repo.incrementDuaReadCount(duaId) }
+    }
+
+    suspend fun exportBackupJson(): String = repo.exportBackupJson()
+
+    suspend fun importBackupJson(json: String): Boolean = repo.importBackupJson(json)
+}

@@ -1,0 +1,301 @@
+{
+  "cities": [
+    {
+      "nameEn": "Dhaka",
+      "nameBn": "ঢাকা",
+      "country": "Bangladesh",
+      "lat": 23.8103,
+      "lng": 90.4125,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Chattogram",
+      "nameBn": "চট্টগ্রাম",
+      "country": "Bangladesh",
+      "lat": 22.3569,
+      "lng": 91.7832,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Sylhet",
+      "nameBn": "সিলেট",
+      "country": "Bangladesh",
+      "lat": 24.8949,
+      "lng": 91.8687,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Rajshahi",
+      "nameBn": "রাজশাহী",
+      "country": "Bangladesh",
+      "lat": 24.3745,
+      "lng": 88.6042,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Khulna",
+      "nameBn": "খুলনা",
+      "country": "Bangladesh",
+      "lat": 22.8456,
+      "lng": 89.5403,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Barishal",
+      "nameBn": "বরিশাল",
+      "country": "Bangladesh",
+      "lat": 22.701,
+      "lng": 90.3535,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Rangpur",
+      "nameBn": "রংপুর",
+      "country": "Bangladesh",
+      "lat": 25.7439,
+      "lng": 89.2752,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Mymensingh",
+      "nameBn": "ময়মনসিংহ",
+      "country": "Bangladesh",
+      "lat": 24.7471,
+      "lng": 90.4203,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Cumilla",
+      "nameBn": "কুমিল্লা",
+      "country": "Bangladesh",
+      "lat": 23.4607,
+      "lng": 91.1809,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Cox's Bazar",
+      "nameBn": "কক্সবাজার",
+      "country": "Bangladesh",
+      "lat": 21.4272,
+      "lng": 92.0058,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Bogura",
+      "nameBn": "বগুড়া",
+      "country": "Bangladesh",
+      "lat": 24.8465,
+      "lng": 89.3773,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Jashore",
+      "nameBn": "যশোর",
+      "country": "Bangladesh",
+      "lat": 23.1634,
+      "lng": 89.2182,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Dinajpur",
+      "nameBn": "দিনাজপুর",
+      "country": "Bangladesh",
+      "lat": 25.6279,
+      "lng": 88.6332,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Gazipur",
+      "nameBn": "গাজীপুর",
+      "country": "Bangladesh",
+      "lat": 23.9999,
+      "lng": 90.4203,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Narayanganj",
+      "nameBn": "নারায়ণগঞ্জ",
+      "country": "Bangladesh",
+      "lat": 23.6238,
+      "lng": 90.5,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Tangail",
+      "nameBn": "টাঙ্গাইল",
+      "country": "Bangladesh",
+      "lat": 24.2513,
+      "lng": 89.9167,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Noakhali",
+      "nameBn": "নোয়াখালী",
+      "country": "Bangladesh",
+      "lat": 22.8696,
+      "lng": 91.0994,
+      "tz": "Asia/Dhaka",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Makkah",
+      "nameBn": "মক্কা",
+      "country": "Saudi Arabia",
+      "lat": 21.4225,
+      "lng": 39.8262,
+      "tz": "Asia/Riyadh",
+      "method": "UMM_AL_QURA"
+    },
+    {
+      "nameEn": "Madinah",
+      "nameBn": "মদীনা",
+      "country": "Saudi Arabia",
+      "lat": 24.5247,
+      "lng": 39.5692,
+      "tz": "Asia/Riyadh",
+      "method": "UMM_AL_QURA"
+    },
+    {
+      "nameEn": "Riyadh",
+      "nameBn": "রিয়াদ",
+      "country": "Saudi Arabia",
+      "lat": 24.7136,
+      "lng": 46.6753,
+      "tz": "Asia/Riyadh",
+      "method": "UMM_AL_QURA"
+    },
+    {
+      "nameEn": "Dubai",
+      "nameBn": "দুবাই",
+      "country": "UAE",
+      "lat": 25.2048,
+      "lng": 55.2708,
+      "tz": "Asia/Dubai",
+      "method": "DUBAI"
+    },
+    {
+      "nameEn": "Doha",
+      "nameBn": "দোহা",
+      "country": "Qatar",
+      "lat": 25.2854,
+      "lng": 51.531,
+      "tz": "Asia/Qatar",
+      "method": "UMM_AL_QURA"
+    },
+    {
+      "nameEn": "Kuala Lumpur",
+      "nameBn": "কুয়ালালামপুর",
+      "country": "Malaysia",
+      "lat": 3.139,
+      "lng": 101.6869,
+      "tz": "Asia/Kuala_Lumpur",
+      "method": "SINGAPORE"
+    },
+    {
+      "nameEn": "Singapore",
+      "nameBn": "সিঙ্গাপুর",
+      "country": "Singapore",
+      "lat": 1.3521,
+      "lng": 103.8198,
+      "tz": "Asia/Singapore",
+      "method": "SINGAPORE"
+    },
+    {
+      "nameEn": "Jakarta",
+      "nameBn": "জাকার্তা",
+      "country": "Indonesia",
+      "lat": -6.2088,
+      "lng": 106.8456,
+      "tz": "Asia/Jakarta",
+      "method": "SINGAPORE"
+    },
+    {
+      "nameEn": "Istanbul",
+      "nameBn": "ইস্তাম্বুল",
+      "country": "Turkey",
+      "lat": 41.0082,
+      "lng": 28.9784,
+      "tz": "Europe/Istanbul",
+      "method": "MWL"
+    },
+    {
+      "nameEn": "Cairo",
+      "nameBn": "কায়রো",
+      "country": "Egypt",
+      "lat": 30.0444,
+      "lng": 31.2357,
+      "tz": "Africa/Cairo",
+      "method": "EGYPT"
+    },
+    {
+      "nameEn": "Karachi",
+      "nameBn": "করাচি",
+      "country": "Pakistan",
+      "lat": 24.8607,
+      "lng": 67.0011,
+      "tz": "Asia/Karachi",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "Kolkata",
+      "nameBn": "কলকাতা",
+      "country": "India",
+      "lat": 22.5726,
+      "lng": 88.3639,
+      "tz": "Asia/Kolkata",
+      "method": "KARACHI"
+    },
+    {
+      "nameEn": "London",
+      "nameBn": "লন্ডন",
+      "country": "United Kingdom",
+      "lat": 51.5072,
+      "lng": -0.1276,
+      "tz": "Europe/London",
+      "method": "MWL"
+    },
+    {
+      "nameEn": "New York",
+      "nameBn": "নিউ ইয়র্ক",
+      "country": "USA",
+      "lat": 40.7128,
+      "lng": -74.006,
+      "tz": "America/New_York",
+      "method": "ISNA"
+    },
+    {
+      "nameEn": "Toronto",
+      "nameBn": "টরন্টো",
+      "country": "Canada",
+      "lat": 43.6532,
+      "lng": -79.3832,
+      "tz": "America/Toronto",
+      "method": "ISNA"
+    },
+    {
+      "nameEn": "Sydney",
+      "nameBn": "সিডনি",
+      "country": "Australia",
+      "lat": -33.8688,
+      "lng": 151.2093,
+      "tz": "Australia/Sydney",
+      "method": "MWL"
+    }
+  ]
+}
