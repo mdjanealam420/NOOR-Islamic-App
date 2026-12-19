@@ -27,17 +27,21 @@ class BundledContentRepository(private val context: Context) {
             for (j in 0 until ayahsArr.length()) {
                 val aObj = ayahsArr.getJSONObject(j)
                 val gNum = aObj.getInt("g")
+                val rawArabic = aObj.getString("a").replace("\ufeff", "").trim()
+                val rawPron = aObj.getString("p")
+                    .replace("লইয়্যাকা নাসতাঈন", "ইয়্যাকা নাসতাঈন")
+                    .trim()
                 ayahs.add(
                     AyahItem(
                         numberInSurah = aObj.getInt("n"),
                         globalNumber = gNum,
                         juz = aObj.optInt("j", sObj.optInt("jz", 1)),
-                        arabic = aObj.getString("a"),
-                        bnPronunciation = aObj.getString("p"),
-                        bnTranslation = aObj.getString("b"),
-                        enTransliteration = aObj.getString("p"),
-                        enTranslation = aObj.getString("e"),
-                        audioUrl = "https://cdn.islamic.network/quran/audio/128/ar.alafasy/$gNum.mp3"
+                        arabic = rawArabic,
+                        bnPronunciation = rawPron,
+                        bnTranslation = aObj.getString("b").trim(),
+                        enTransliteration = rawPron,
+                        enTranslation = aObj.getString("e").trim(),
+                        audioUrl = QuranReciter.ALAFASY.ayahAudioUrl(gNum)
                     )
                 )
             }

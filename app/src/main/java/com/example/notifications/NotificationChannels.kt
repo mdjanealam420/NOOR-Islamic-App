@@ -14,11 +14,24 @@ object NotificationChannels {
     const val CHANNEL_ADHAN_CHIME = "noor_prayer_adhan"
     const val CHANNEL_SYSTEM = "noor_prayer_system"
     const val CHANNEL_SILENT = "noor_prayer_silent"
+    const val CHANNEL_DAILY_REMINDER = "noor_daily_reminder"
     const val CHANNEL_SYNC = "noor_prayer_sync"
+
+    // Any obsolete channel IDs from earlier builds to safely clean up
+    private val LEGACY_CHANNEL_IDS = listOf(
+        "prayer_alerts",
+        "azan_channel",
+        "noor_prayer_alerts",
+        "noor_azan_channel"
+    )
 
     fun ensureCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        LEGACY_CHANNEL_IDS.forEach { oldId ->
+            runCatching { nm.deleteNotificationChannel(oldId) }
+        }
 
         val chimeUri = Uri.parse("android.resource://${context.packageName}/${R.raw.noor_adhan_chime}")
         val attrs = AudioAttributes.Builder()
@@ -35,14 +48,15 @@ object NotificationChannels {
             description = "Displays active Azan audio playback with Stop button"
             setSound(null, null)
             enableVibration(true)
+            setShowBadge(true)
         }
 
         val chimeChannel = NotificationChannel(
             CHANNEL_ADHAN_CHIME,
-            "Prayer Chime Alerts",
+            "Prayer Short Azan / Chime",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Prayer time alerts with gentle Adhan chime"
+            description = "Prayer time alerts with short Adhan chime"
             setSound(chimeUri, attrs)
             enableVibration(true)
         }
@@ -67,6 +81,16 @@ object NotificationChannels {
             enableVibration(false)
         }
 
+        val dailyChannel = NotificationChannel(
+            CHANNEL_DAILY_REMINDER,
+            "Daily Islamic Reminder",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Daily authentic Dua & Hadith reminder"
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), attrs)
+            enableVibration(false)
+        }
+
         val syncChannel = NotificationChannel(
             CHANNEL_SYNC,
             "Prayer Data Sync",
@@ -81,6 +105,7 @@ object NotificationChannels {
         nm.createNotificationChannel(chimeChannel)
         nm.createNotificationChannel(systemChannel)
         nm.createNotificationChannel(silentChannel)
+        nm.createNotificationChannel(dailyChannel)
         nm.createNotificationChannel(syncChannel)
     }
 }

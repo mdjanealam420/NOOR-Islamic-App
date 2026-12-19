@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -76,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import com.example.audio.AudioPlaybackState
 import com.example.audio.RepeatMode
 import com.example.data.assets.AyahItem
+import com.example.data.assets.QuranReciter
 import com.example.data.assets.SurahItem
 import com.example.data.local.QuranBookmarkEntity
 import com.example.data.local.UserPreferences
@@ -116,7 +120,8 @@ fun SurahReaderScreen(
     onTogglePlayPause: () -> Unit,
     onCycleRepeat: () -> Unit,
     onDownloadSurah: () -> Unit,
-    onDeleteDownload: () -> Unit
+    onDeleteDownload: () -> Unit,
+    onSelectReciter: (String) -> Unit = {}
 ) {
     val strings = LocalNoorStrings.current
     val isBn = prefs.language == AppLanguage.BENGALI
@@ -300,7 +305,68 @@ fun SurahReaderScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        val activeAyahNum = if (audioState.currentSurahNumber == surah.number) {
+                            audioState.currentAyahNumber ?: visibleAyahNumber
+                        } else visibleAyahNumber
+                        val prevAyah = surah.ayahs.firstOrNull { it.numberInSurah == activeAyahNum - 1 }
+                        val nextAyah = surah.ayahs.firstOrNull { it.numberInSurah == activeAyahNum + 1 }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = { prevAyah?.let(onPlayAyah) },
+                                enabled = prevAyah != null,
+                                modifier = Modifier.testTag("prev_ayah_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipPrevious,
+                                    contentDescription = if (isBn) "পূর্ববর্তী আয়াত" else "Previous Ayah",
+                                    tint = if (prevAyah != null) Color.White else Color.White.copy(alpha = 0.35f)
+                                )
+                            }
+                            Text(
+                                text = if (isBn) "আয়াত ${toBengaliDigits(activeAyahNum)}/${toBengaliDigits(surah.numberOfAyahs)}"
+                                else "Ayah $activeAyahNum/${surah.numberOfAyahs}",
+                                fontSize = 12.sp,
+                                color = SoftGold,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+                            IconButton(
+                                onClick = { nextAyah?.let(onPlayAyah) },
+                                enabled = nextAyah != null,
+                                modifier = Modifier.testTag("next_ayah_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SkipNext,
+                                    contentDescription = if (isBn) "পরবর্তী আয়াত" else "Next Ayah",
+                                    tint = if (nextAyah != null) Color.White else Color.White.copy(alpha = 0.35f)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(QuranReciter.entries) { reciter ->
+                                val selected = prefs.selectedReciterId == reciter.id
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectReciter(reciter.id) },
+                                    label = {
+                                        Text(
+                                            text = if (isBn) reciter.nameBn else reciter.nameEn.substringAfterLast(" "),
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = ayahByAyahMode,

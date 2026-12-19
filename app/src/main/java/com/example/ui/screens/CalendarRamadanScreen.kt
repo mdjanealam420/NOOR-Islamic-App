@@ -242,31 +242,72 @@ fun CalendarRamadanScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                (1..daysInViewMonth).chunked(7).forEach { week ->
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    items(12) { idx ->
+                                        val m = idx + 1
+                                        val label = if (isBn) HijriDate.MONTH_NAMES_BN[idx] else HijriDate.MONTH_NAMES_EN[idx]
+                                        FilterChip(
+                                            selected = viewHijriMonth == m,
+                                            onClick = { viewHijriMonth = m },
+                                            label = { Text(label, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                val weekdayHeaders = if (isBn) listOf("রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি")
+                                else listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    weekdayHeaders.forEachIndexed { idx, w ->
+                                        Text(
+                                            text = w,
+                                            modifier = Modifier.weight(1f),
+                                            textAlign = TextAlign.Center,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (idx == 5) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                val firstTriple = HijriCalendarEngine.hijriToGregorian(viewHijriYear, viewHijriMonth, 1, prefs.hijriOffsetDays)
+                                val firstOffset = remember(firstTriple, tz) {
+                                    Calendar.getInstance(tz).apply { set(firstTriple.first, firstTriple.second - 1, firstTriple.third) }.get(Calendar.DAY_OF_WEEK) - 1
+                                }
+                                val gridCells: List<Int?> = remember(daysInViewMonth, firstOffset) {
+                                    List(firstOffset) { null } + (1..daysInViewMonth).toList()
+                                }
+                                gridCells.chunked(7).forEach { week ->
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         week.forEach { dayNum ->
-                                            val isToday = viewHijriYear == hijri.year && viewHijriMonth == hijri.month && dayNum == hijri.day
-                                            val gTriple = HijriCalendarEngine.hijriToGregorian(viewHijriYear, viewHijriMonth, dayNum, prefs.hijriOffsetDays)
-                                            Surface(
-                                                modifier = Modifier.weight(1f).padding(vertical = 3.dp),
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = if (isToday) DeepEmerald else MaterialTheme.colorScheme.surfaceVariant
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier.padding(vertical = 6.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                            if (dayNum == null) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            } else {
+                                                val isToday = viewHijriYear == hijri.year && viewHijriMonth == hijri.month && dayNum == hijri.day
+                                                val gTriple = HijriCalendarEngine.hijriToGregorian(viewHijriYear, viewHijriMonth, dayNum, prefs.hijriOffsetDays)
+                                                Surface(
+                                                    modifier = Modifier.weight(1f).padding(vertical = 3.dp),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (isToday) DeepEmerald else MaterialTheme.colorScheme.surfaceVariant
                                                 ) {
-                                                    Text(
-                                                        text = if (isBn) toBengaliDigits(dayNum) else dayNum.toString(),
-                                                        fontFamily = JetBrainsMonoFontFamily,
-                                                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isToday) SoftGold else MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                    Text(
-                                                        text = "${gTriple.third}/${gTriple.second}",
-                                                        fontSize = 9.sp,
-                                                        color = if (isToday) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
+                                                    Column(
+                                                        modifier = Modifier.padding(vertical = 6.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally
+                                                    ) {
+                                                        Text(
+                                                            text = if (isBn) toBengaliDigits(dayNum) else dayNum.toString(),
+                                                            fontFamily = JetBrainsMonoFontFamily,
+                                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
+                                                            color = if (isToday) SoftGold else MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                        Text(
+                                                            text = "${gTriple.third}/${gTriple.second}",
+                                                            fontSize = 9.sp,
+                                                            color = if (isToday) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

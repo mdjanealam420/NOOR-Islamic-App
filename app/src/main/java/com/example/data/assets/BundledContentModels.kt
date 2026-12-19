@@ -106,3 +106,22 @@ data class HolidayItem(
     val type: String, // FIXED_BD or ISLAMIC_EST
     val hijriLabel: String = ""
 )
+
+enum class QuranReciter(val id: String, val nameEn: String, val nameBn: String) {
+    ALAFASY("ar.alafasy", "Mishary Rashid Alafasy", "মিশারি রাশিদ আল-আফাসি"),
+    HUSARY("ar.husary", "Mahmoud Khalil Al-Husary", "মাহমুদ খলিল আল-হুসারি"),
+    MINSHAWI("ar.minshawi", "Muhammad Siddiq Al-Minshawi", "মুহাম্মদ সিদ্দিক আল-মিনশাবি"),
+    ABDUL_BASIT("ar.abdulbasitmurattal", "Abdul Basit (Murattal)", "আব্দুল বাসিত (মুরাত্তাল)"),
+    SUDAIS("ar.abdurrahmaansudais", "Abdurrahman As-Sudais", "আব্দুর রহমান আস-সুদাইস");
+
+    fun ayahAudioUrl(globalAyahNumber: Int): String =
+        "https://cdn.islamic.network/quran/audio/128/$id/$globalAyahNumber.mp3"
+
+    fun surahAudioUrl(surahNumber: Int): String =
+        "https://cdn.islamic.network/quran/audio-surah/128/$id/$surahNumber.mp3"
+
+    companion object {
+        fun fromId(id: String): QuranReciter =
+            entries.firstOrNull { it.id == id } ?: ALAFASY
+    }
+}

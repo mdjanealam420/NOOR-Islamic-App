@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
@@ -88,6 +89,7 @@ fun MoreScreen(
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTasbih: () -> Unit = {},
+    onOpenSpecialNights: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalNoorStrings.current
@@ -133,10 +135,18 @@ fun MoreScreen(
         MoreMenuItem(
             title = strings.salahGuide,
             arabic = "دليل الصلاة",
-            subtitle = if (isBn) "ওযু থেকে সালাম পর্যন্ত ধাপে ধাপে নামায শিক্ষা" else "Step-by-step Wudu, Salah guide, Witr & Rakat chart",
+            subtitle = if (isBn) "হানাফি • ওযু • ২/৩/৪ রাকাত • বিতর • জানাযা • ঈদ" else "Hanafi • Wudu • 2/3/4 Rak'ah • Witr • Janazah • Eid",
             icon = Icons.Outlined.School,
             testTag = "more_salah_guide_card",
             onClick = onOpenSalahGuide
+        ),
+        MoreMenuItem(
+            title = if (isBn) "পবিত্র রাত ও গুরুত্বপূর্ণ দিন" else "Blessed Nights & Days",
+            arabic = "الليالي المباركة",
+            subtitle = if (isBn) "শবে কদর • শবে বরাত • রমযান ও শেষ দশক" else "Shab-e-Qadr • Shab-e-Barat • Ramadan & Last 10",
+            icon = Icons.Outlined.NightsStay,
+            testTag = "more_special_nights_card",
+            onClick = onOpenSpecialNights
         ),
         MoreMenuItem(
             title = strings.essentialTexts,
@@ -149,7 +159,7 @@ fun MoreScreen(
         MoreMenuItem(
             title = strings.dua,
             arabic = "الأدعية والأذكار",
-            subtitle = if (isBn) "২২টি বিভাগের মাসনূন দোয়া ও আযকার" else "22 categories of authentic Duas & Azkar",
+            subtitle = if (isBn) "৪৫+ মাসনূন দোয়া ও আযকার (২২ বিভাগ)" else "45+ authentic Duas & Azkar across 22 categories",
             icon = Icons.Outlined.AutoStories,
             testTag = "more_dua_card",
             onClick = onOpenDua

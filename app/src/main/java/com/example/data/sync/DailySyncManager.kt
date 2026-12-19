@@ -63,10 +63,13 @@ class DailySyncManager(
     private val _syncStatus = MutableStateFlow(SyncStatus())
     val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
+    private val _syncCompletedVersion = MutableStateFlow(0)
+    val syncCompletedVersion: StateFlow<Int> = _syncCompletedVersion.asStateFlow()
+
     fun locationSignature(prefs: UserPreferences): String {
         val latR = (prefs.latitude * 100.0).roundToInt()
         val lngR = (prefs.longitude * 100.0).roundToInt()
-        return "$latR|$lngR|${prefs.calculationMethod.alAdhanMethodId}|${prefs.asrMadhab.alAdhanSchoolId}"
+        return "$latR|$lngR|${prefs.calculationMethod.id}|${prefs.asrMadhab.alAdhanSchoolId}"
     }
 
     fun cacheKey(dateKey: String, prefs: UserPreferences): String =
@@ -148,6 +151,7 @@ class DailySyncManager(
                         lastSyncedMillis = now,
                         sourceLabel = label
                     )
+                    _syncCompletedVersion.value += 1
                     if (force) {
                         repo.logNotification(
                             title = "Prayer Times Updated",
@@ -184,6 +188,7 @@ class DailySyncManager(
         prefs: UserPreferences,
         fetchedAt: Long
     ): List<CachedPrayerDayEntity> {
+        val encodedTz = java.net.URLEncoder.encode(prefs.timezoneId, "UTF-8")
         val url = String.format(
             Locale.ENGLISH,
             "https://api.aladhan.com/v1/calendar/%d/%d?latitude=%.4f&longitude=%.4f&method=%d&school=%d&timezonestring=%s",
@@ -193,7 +198,7 @@ class DailySyncManager(
             prefs.longitude,
             prefs.calculationMethod.alAdhanMethodId,
             prefs.asrMadhab.alAdhanSchoolId,
-            prefs.timezoneId
+            encodedTz
         )
         val req = Request.Builder()
             .url(url)
@@ -284,7 +289,13 @@ class DailySyncManager(
             cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     scope.launch {
-                        syncIfNeeded(force = false)
+                        val synced = syncIfNeeded(force = false)
+                        if (synced) {
+                            com.example.notifications.PrayerAlarmScheduler.rescheduleAll(
+                                context,
+                                prefsRepo
+                            )
+                        }
                     }
                 }
             })

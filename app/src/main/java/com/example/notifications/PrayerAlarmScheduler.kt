@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.MainActivity
 import com.example.NoorApplication
 import com.example.data.local.NoorPreferencesRepository
 import com.example.domain.prayer.PrayerCalculator
@@ -23,6 +24,8 @@ object PrayerAlarmScheduler {
 
     private const val WORK_NAME = "noor_prayer_reschedule_work"
     private const val MIDNIGHT_REQ_CODE = 8900
+    private const val DAILY_REMINDER_REQ_CODE = 8950
+    private val LEGACY_REQ_CODES = listOf(100, 101, 102, 103, 104, 200, 201, 202, 203, 204, 9001, 9002)
 
     fun canScheduleExactAlarms(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -36,7 +39,10 @@ object PrayerAlarmScheduler {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val app = context.applicationContext as? NoorApplication
 
-        // Cancel existing prayer & pre-reminder alarms first to prevent duplicates
+        // Cancel legacy or duplicate prayer/pre-reminder/daily alarms first
+        LEGACY_REQ_CODES.forEach { cancelAlarm(alarmManager, context, it) }
+        cancelAlarm(alarmManager, context, DAILY_REMINDER_REQ_CODE)
+
         for (dayOffset in 0..1) {
             for (prayer in listOf(
                 PrayerName.FAJR,
@@ -50,7 +56,7 @@ object PrayerAlarmScheduler {
             }
         }
 
-        // Always keep midnight rollover alarm active
+        // Always keep midnight rollover alarm active so dates & timetables refresh automatically
         scheduleMidnightRefresh(alarmManager, context, prefs.timezoneId)
 
         if (!prefs.notificationsEnabled) return
@@ -92,8 +98,10 @@ object PrayerAlarmScheduler {
                         requestCode = requestCodeFor(dayOffset, prayer, isPre = false),
                         prayerName = prayer.key,
                         dateKey = dateKey,
+                        prayerTimeMillis = triggerMillis,
                         isPreReminder = false,
-                        preMinutes = 0
+                        preMinutes = 0,
+                        useAlarmClock = true
                     )
                 }
 
@@ -107,15 +115,64 @@ object PrayerAlarmScheduler {
                             requestCode = requestCodeFor(dayOffset, prayer, isPre = true),
                             prayerName = prayer.key,
                             dateKey = dateKey,
+                            prayerTimeMillis = triggerMillis,
                             isPreReminder = true,
-                            preMinutes = prefs.reminderBeforeMinutes
+                            preMinutes = prefs.reminderBeforeMinutes,
+                            useAlarmClock = false
                         )
                     }
                 }
             }
         }
 
+        if (prefs.dailyReminderEnabled) {
+            scheduleDailyReminder(alarmManager, context, prefs.timezoneId, nowMillis)
+        }
+
         ensurePeriodicWorker(context)
+    }
+
+    private fun scheduleDailyReminder(
+        alarmManager: AlarmManager,
+        context: Context,
+        timezoneId: String,
+        nowMillis: Long
+    ) {
+        val tz = TimeZone.getTimeZone(timezoneId)
+        val target = Calendar.getInstance(tz).apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, 8)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= nowMillis + 15_000L) {
+                add(Calendar.DAY_OF_MONTH, 1)
+            }
+        }
+        val dateKey = String.format(
+            Locale.ENGLISH,
+            "%04d-%02d-%02d",
+            target.get(Calendar.YEAR),
+            target.get(Calendar.MONTH) + 1,
+            target.get(Calendar.DAY_OF_MONTH)
+        )
+        val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+            putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_KEY, "daily_reminder")
+            putExtra(PrayerAlarmReceiver.EXTRA_DATE_KEY, dateKey)
+            putExtra(PrayerAlarmReceiver.EXTRA_IS_DAILY_REMINDER, true)
+            putExtra(PrayerAlarmReceiver.EXTRA_REQUEST_CODE, DAILY_REMINDER_REQ_CODE)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            DAILY_REMINDER_REQ_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (canScheduleExactAlarms(context)) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target.timeInMillis, pi)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target.timeInMillis, pi)
+        }
     }
 
     private fun scheduleMidnightRefresh(
@@ -138,7 +195,11 @@ object PrayerAlarmScheduler {
             Intent(context, MidnightRefreshReceiver::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight, pi)
+        if (canScheduleExactAlarms(context)) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight, pi)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextMidnight, pi)
+        }
     }
 
     private fun ensurePeriodicWorker(context: Context) {
@@ -157,12 +218,15 @@ object PrayerAlarmScheduler {
         requestCode: Int,
         prayerName: String,
         dateKey: String,
+        prayerTimeMillis: Long,
         isPreReminder: Boolean,
-        preMinutes: Int
+        preMinutes: Int,
+        useAlarmClock: Boolean
     ) {
         val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
             putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_KEY, prayerName)
             putExtra(PrayerAlarmReceiver.EXTRA_DATE_KEY, dateKey)
+            putExtra(PrayerAlarmReceiver.EXTRA_TIME_MILLIS, prayerTimeMillis)
             putExtra(PrayerAlarmReceiver.EXTRA_IS_PRE_REMINDER, isPreReminder)
             putExtra(PrayerAlarmReceiver.EXTRA_PRE_MINUTES, preMinutes)
             putExtra(PrayerAlarmReceiver.EXTRA_REQUEST_CODE, requestCode)
@@ -174,7 +238,18 @@ object PrayerAlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         if (canScheduleExactAlarms(context)) {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            if (useAlarmClock) {
+                val showIntent = PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+                alarmManager.setAlarmClock(info, pi)
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            }
         } else {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         }

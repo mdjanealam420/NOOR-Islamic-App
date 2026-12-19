@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -53,10 +54,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.data.assets.QuranReciter
 import com.example.data.local.NotificationSoundMode
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
 import com.example.data.sync.SyncStatus
+import com.example.domain.prayer.PrayerName
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
 import com.example.ui.components.LuxurySubScreenHeader
@@ -86,7 +89,12 @@ fun SettingsScreen(
     onRefreshSync: () -> Unit,
     onClearDownloads: () -> Unit,
     onExportBackup: suspend () -> String,
-    onImportBackup: suspend (String) -> Boolean
+    onImportBackup: suspend (String) -> Boolean,
+    onSetShowLocalJamaat: (Boolean) -> Unit = {},
+    onSetLocalJamaatTime: (PrayerName, Int) -> Unit = { _, _ -> },
+    onSetDailyReminderEnabled: (Boolean) -> Unit = {},
+    onSetSelectedReciterId: (String) -> Unit = {},
+    onTestShortAzan: () -> Unit = {}
 ) {
     val strings = LocalNoorStrings.current
     val isBn = prefs.language == AppLanguage.BENGALI
@@ -218,9 +226,19 @@ fun SettingsScreen(
                             Button(onClick = onTestAzan, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = DeepEmerald)) {
                                 Text(strings.testAzan, maxLines = 1)
                             }
-                            OutlinedButton(onClick = onStopAzan, modifier = Modifier.weight(1f)) {
-                                Text(strings.stopAzan, maxLines = 1)
+                            OutlinedButton(onClick = onTestShortAzan, modifier = Modifier.weight(1f)) {
+                                Text(if (isBn) "ছোট আযান" else "Short Azan", maxLines = 1)
                             }
+                        }
+                        OutlinedButton(onClick = onStopAzan, modifier = Modifier.fillMaxWidth()) {
+                            Text(strings.stopAzan, maxLines = 1)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(if (isBn) "দৈনিক ইসলামিক রিমাইন্ডার" else "Daily Islamic Reminder", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(if (isBn) "প্রতিদিন সকাল ৮:০০ টায় যিকির ও দোয়ার স্মরণ" else "Daily Dhikr & Dua prompt at 8:00 AM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = prefs.dailyReminderEnabled, onCheckedChange = onSetDailyReminderEnabled)
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             OutlinedButton(
@@ -242,6 +260,51 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(strings.batteryGuidance) }
+                    }
+                }
+            }
+
+            // Local Mosque / Dhuhr Reference & Quran Reciter
+            item {
+                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(if (isBn) "স্থানীয় মসজিদ / যোহর রেফারেন্স" else "Local Mosque / Dhuhr Reference", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (isBn) "হোম স্ক্রিনে হিসাবকৃত শুরুর সময়ের পাশে আপনার মসজিদের রেফারেন্স সময় দেখাবে (সরকারি বায়তুল মুকাররম লাইভ ফিড নয়)।"
+                                    else "Shows your configurable local reference beside calculated start time (not an official Baitul Mukarram live feed).",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(checked = prefs.showLocalJamaat, onCheckedChange = onSetShowLocalJamaat)
+                        }
+                        val dhuhrRefText = formatMinutesOfDay(prefs.localDhuhrRefMinutes, prefs.use24HourTime)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isBn) "যোহর রেফারেন্স: $dhuhrRefText" else "Dhuhr Ref: $dhuhrRefText", fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { onSetLocalJamaatTime(PrayerName.DHUHR, (prefs.localDhuhrRefMinutes - 5).coerceIn(11 * 60 + 30, 14 * 60 + 30)) }) {
+                                    Text("-5m")
+                                }
+                                OutlinedButton(onClick = { onSetLocalJamaatTime(PrayerName.DHUHR, (prefs.localDhuhrRefMinutes + 5).coerceIn(11 * 60 + 30, 14 * 60 + 30)) }) {
+                                    Text("+5m")
+                                }
+                            }
+                        }
+                        TextButton(onClick = { onSetLocalJamaatTime(PrayerName.DHUHR, 12 * 60 + 45) }) {
+                            Text(if (isBn) "ডিফল্ট ১২:৪৫ PM-এ রিসেট করুন" else "Reset to 12:45 PM default")
+                        }
+                        Text(if (isBn) "কুরআন কারী (তিলাওয়াতকারী)" else "Quran Reciter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(QuranReciter.entries) { reciter ->
+                                FilterChip(
+                                    selected = prefs.selectedReciterId == reciter.id,
+                                    onClick = { onSetSelectedReciterId(reciter.id) },
+                                    label = { Text(if (isBn) reciter.nameBn else reciter.nameEn) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -310,8 +373,8 @@ fun SettingsScreen(
             title = { Text(strings.privacyPolicy) },
             text = {
                 Text(
-                    if (isBn) "নূর আল-হিদায়াহ (NOOR AL-HIDAYAH) সম্পূর্ণ গোপনীয়তা-বান্ধব অ্যাপ। আপনার নামায ট্র্যাকার, কাযা হিসাব, তাসবীহ, বুকমার্ক ও অবস্থান শুধুমাত্র আপনার ফোনের লোকাল ডাটাবেসে সংরক্ষিত থাকে।"
-                    else "NOOR AL-HIDAYAH is privacy-first. Your Salah logs, Qaza counts, Tasbih counts, Quran bookmarks, and location remain strictly on your device in local Room & DataStore storage."
+                    if (isBn) "নূর আল-হিদায়াহ (NOOR AL-HIDAYAH) সম্পূর্ণ গোপনীয়তা-বান্ধব অ্যাপ। আপনার নামায ট্র্যাকার, কাযা হিসাব, তাসবীহ, বুকমার্ক ও অবস্থান শুধুমাত্র আপনার ফোনের লোকাল ডাটাবেসে সংরক্ষিত থাকে।\n\nলোকেশন অনুমতি: শুধুমাত্র নামাযের সময় ও কিবলা দিক নির্ণয়ের জন্য ফোনেই ব্যবহৃত হয়; কোনো ব্যক্তিগত তথ্য সার্ভারে পাঠানো বা বিক্রি করা হয় না। আপনি চাইলে ম্যানুয়াল শহর (যেমন ঢাকা) নির্বাচন করতে পারবেন।"
+                    else "NOOR AL-HIDAYAH is privacy-first. Your Salah logs, Qaza counts, Tasbih counts, Quran bookmarks, and location remain strictly on your device in local Room & DataStore storage.\n\nLocation disclosure: GPS coordinates are requested only when you tap Detect GPS, solely to compute prayer times and Qibla bearing. No personal data is sold or tracked; manual city selection (e.g., Dhaka) always works offline."
                 )
             },
             confirmButton = { TextButton(onClick = { showPrivacyDialog = false }) { Text("OK") } }
@@ -324,8 +387,8 @@ fun SettingsScreen(
             title = { Text("NOOR AL-HIDAYAH (نور الهداية)") },
             text = {
                 Text(
-                    if (isBn) "নূর আল-হিদায়াহ — আপনার পূর্ণাঙ্গ ইসলামিক জীবনসঙ্গী\nভার্সন ২.০\n\nডেভেলপার: MD. Jane Alam\n\n১১৪ সূরা আল-কুরআন (৬,২৩৬ আয়াত), ২২ বিভাগের দোয়া ও আযকার, পূর্ণাঙ্গ আযান অ্যালার্ট, ১২ মাসের হিজরি ক্যালেন্ডার, নামায শিক্ষা গাইড, কিবলা কম্পাস, ডিজিটাল তাসবীহ, কাযা ট্র্যাকার ও যাকাত ক্যালকুলেটর।"
-                    else "NOOR AL-HIDAYAH (نور الهداية)\nYour Complete Islamic Life Companion\nVersion 2.0\n\nDeveloper: MD. Jane Alam\n\nIncludes Complete Quran (114 Surahs / 6,236 Ayahs offline), 22-category Dua & Azkar, Full Azan foreground playback, 12-Month Hijri Calendar, Step-by-step Salah Guide, Qibla Compass, Digital Tasbih, Salah & Qaza Tracker, 99 Names of Allah, and Zakat Calculator."
+                    if (isBn) "নূর আল-হিদায়াহ — আপনার পূর্ণাঙ্গ ইসলামিক জীবনসঙ্গী\nভার্সন ২.০\n\nডেভেলপার: MD. Jane Alam\nGitHub: github.com/mdjanealam420/NOOR-Islamic-App\n\n১১৪ সূরা আল-কুরআন (৬,২৩৬ আয়াত), ৪৫+ মাসনূন দোয়া ও আযকার, পূর্ণাঙ্গ ও সংক্ষিপ্ত আযান অ্যালার্ট, ১২ মাসের হিজরি ক্যালেন্ডার, হানাফি নামায শিক্ষা (ওযু, বিতর, জানাযা, ঈদ), পবিত্র রাত ও দিবস গাইড, কিবলা কম্পাস, ডিজিটাল তাসবীহ, কাযা ট্র্যাকার ও যাকাত ক্যালকুলেটর।"
+                    else "NOOR AL-HIDAYAH (نور الهداية)\nYour Complete Islamic Life Companion\nVersion 2.0\n\nDeveloper: MD. Jane Alam\nGitHub: github.com/mdjanealam420/NOOR-Islamic-App\n\nComplete Quran (114 Surahs / 6,236 Ayahs offline with multi-reciter audio), 45+ authentic Duas & Azkar, Full & Short Azan alerts, Daily Islamic Reminder, 12-Month Hijri Calendar, Hanafi Salah Guide (Wudu, 2/3/4 Rak'ah, Witr, Janazah, Eid), Blessed Nights & Days guide, Qibla Compass, Digital Tasbih, Salah & Qaza Tracker, 99 Names of Allah, and Zakat Calculator."
                 )
             },
             confirmButton = { TextButton(onClick = { showAboutDialog = false }) { Text("OK") } }

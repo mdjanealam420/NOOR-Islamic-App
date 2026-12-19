@@ -69,6 +69,15 @@ data class PrayerDashboardState(
     val distanceToKaabaKm: Double
 )
 
+enum class LocationStatusKind {
+    IDLE, LOCATING, PERMISSION_DENIED, SERVICES_OFF, SUCCESS, FALLBACK_MANUAL
+}
+
+data class LocationUiState(
+    val kind: LocationStatusKind = LocationStatusKind.IDLE,
+    val message: String? = null
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class NoorViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -118,6 +127,9 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _locationStatusMessage = MutableStateFlow<String?>(null)
     val locationStatusMessage: StateFlow<String?> = _locationStatusMessage.asStateFlow()
+
+    private val _locationUiState = MutableStateFlow(LocationUiState())
+    val locationUiState: StateFlow<LocationUiState> = _locationUiState.asStateFlow()
 
     val todaySalah: StateFlow<SalahRecordEntity> = repo.observeSalahForToday().stateIn(
         viewModelScope,
@@ -238,6 +250,13 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
+            syncManager.syncCompletedVersion.collect { version ->
+                if (version > 0) {
+                    loadCachedPrayerWindow(prefs.value, System.currentTimeMillis())
+                }
+            }
+        }
+        viewModelScope.launch {
             while (true) {
                 val now = System.currentTimeMillis()
                 _nowMillis.value = now
@@ -249,7 +268,8 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
                 } else if (lastObservedDateKey.isEmpty()) {
                     lastObservedDateKey = todayKey
                 }
-                delay(1000L)
+                val delayMs = (1000L - (now % 1000L) + 15L).coerceIn(100L, 1020L)
+                delay(delayMs)
             }
         }
     }
@@ -440,7 +460,17 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.logNotification(title, body, "AZAN")
         }
-        AzanPlaybackService.start(app, title, body)
+        AzanPlaybackService.start(app, title, body, useShortAzan = false)
+    }
+
+    fun testShortAzan() {
+        val isBn = prefs.value.language == AppLanguage.BENGALI
+        val title = if (isBn) "সংক্ষিপ্ত আযান পরীক্ষা" else "Short Azan Test"
+        val body = if (isBn) "আযান চাইম অডিও চলছে" else "Short Adhan chime playing"
+        viewModelScope.launch {
+            repo.logNotification(title, body, "REMINDER")
+        }
+        AzanPlaybackService.start(app, title, body, useShortAzan = true)
     }
 
     fun stopAzan() {
@@ -457,34 +487,99 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
 
     @SuppressLint("MissingPermission")
     fun detectGpsLocation() {
-        val fused = LocationServices.getFusedLocationProviderClient(app)
-        val cts = CancellationTokenSource()
-        _locationStatusMessage.value = "Locating..."
-        fused.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
-            .addOnSuccessListener { loc ->
-                if (loc != null) {
-                    viewModelScope.launch {
-                        val tzId = TimeZone.getDefault().id
-                        val cityLabel = resolveCityName(loc.latitude, loc.longitude)
-                        prefsRepo.setLocation(
-                            cityEn = cityLabel,
-                            cityBn = cityLabel,
-                            lat = loc.latitude,
-                            lng = loc.longitude,
-                            timezoneId = tzId,
-                            useGps = true
-                        )
-                        syncManager.syncIfNeeded(force = true)
-                        PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
-                        _locationStatusMessage.value = "Updated via GPS: $cityLabel"
-                    }
-                } else {
-                    _locationStatusMessage.value = "GPS signal unavailable. Please select a city."
+        val isBn = prefs.value.language == AppLanguage.BENGALI
+        val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
+            app, android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
+            app, android.Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        if (!hasFine && !hasCoarse) {
+            val msg = if (isBn) "লোকেশন অনুমতি দেওয়া হয়নি। ম্যানুয়াল শহর (${prefs.value.cityNameBn}) ব্যবহৃত হচ্ছে।"
+            else "Location permission denied. Using ${prefs.value.cityNameEn}."
+            _locationStatusMessage.value = msg
+            _locationUiState.value = LocationUiState(LocationStatusKind.PERMISSION_DENIED, msg)
+            return
+        }
+
+        val lm = app.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val gpsEnabled = runCatching { lm?.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ?: false }.getOrDefault(false)
+        val netEnabled = runCatching { lm?.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) ?: false }.getOrDefault(false)
+
+        if (!gpsEnabled && !netEnabled) {
+            val msg = if (isBn) "ডিভাইসের লোকেশন (GPS) বন্ধ আছে। চালু করুন অথবা ম্যানুয়াল শহর ব্যবহার করুন।"
+            else "Device Location (GPS) is turned off. Turn it on or pick a city manually."
+            _locationStatusMessage.value = msg
+            _locationUiState.value = LocationUiState(LocationStatusKind.SERVICES_OFF, msg)
+            return
+        }
+
+        viewModelScope.launch {
+            val locatingMsg = if (isBn) "লোকেশন নির্ণয় করা হচ্ছে..." else "Locating via GPS / Network..."
+            _locationStatusMessage.value = locatingMsg
+            _locationUiState.value = LocationUiState(LocationStatusKind.LOCATING, locatingMsg)
+
+            val fused = LocationServices.getFusedLocationProviderClient(app)
+            val priority = if (hasFine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+            val cts = CancellationTokenSource()
+
+            var location: android.location.Location? = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                suspendCancellableCoroutine { cont ->
+                    cont.invokeOnCancellation { cts.cancel() }
+                    fused.getCurrentLocation(priority, cts.token)
+                        .addOnSuccessListener { loc -> if (cont.isActive) cont.resume(loc) }
+                        .addOnFailureListener { if (cont.isActive) cont.resume(null) }
                 }
             }
-            .addOnFailureListener {
-                _locationStatusMessage.value = "Location unavailable. Using selected city."
+
+            // Fast fallback #1: Fused lastLocation
+            if (location == null) {
+                location = kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                    suspendCancellableCoroutine { cont ->
+                        fused.lastLocation
+                            .addOnSuccessListener { loc -> if (cont.isActive) cont.resume(loc) }
+                            .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+                    }
+                }
             }
+
+            // Fast fallback #2: Android LocationManager last known location (Network or GPS)
+            if (location == null && lm != null) {
+                location = runCatching {
+                    val netLoc = if (netEnabled) lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) else null
+                    val gpsLoc = if (gpsEnabled && hasFine) lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER) else null
+                    when {
+                        gpsLoc != null && netLoc != null -> if (gpsLoc.time >= netLoc.time) gpsLoc else netLoc
+                        gpsLoc != null -> gpsLoc
+                        else -> netLoc
+                    }
+                }.getOrNull()
+            }
+
+            if (location != null) {
+                val tzId = TimeZone.getDefault().id
+                val cityLabel = resolveCityName(location.latitude, location.longitude)
+                prefsRepo.setLocation(
+                    cityEn = cityLabel,
+                    cityBn = cityLabel,
+                    lat = location.latitude,
+                    lng = location.longitude,
+                    timezoneId = tzId,
+                    useGps = true
+                )
+                syncManager.syncIfNeeded(force = true)
+                PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+                val okMsg = if (isBn) "GPS আপডেট হয়েছে: $cityLabel" else "Updated via GPS: $cityLabel"
+                _locationStatusMessage.value = okMsg
+                _locationUiState.value = LocationUiState(LocationStatusKind.SUCCESS, okMsg)
+            } else {
+                val fallbackMsg = if (isBn) "দুর্বল GPS সিগন্যাল — ${prefs.value.cityNameBn} ম্যানুয়াল শহর ব্যবহৃত হচ্ছে। খোলা জায়গায় আবার চেষ্টা করুন।"
+                else "Weak GPS signal indoors — using ${prefs.value.cityNameEn}. Retry outdoors or select city."
+                _locationStatusMessage.value = fallbackMsg
+                _locationUiState.value = LocationUiState(LocationStatusKind.FALLBACK_MANUAL, fallbackMsg)
+            }
+        }
     }
 
     private suspend fun resolveCityName(lat: Double, lng: Double): String {
@@ -566,6 +661,25 @@ class NoorViewModel(application: Application) : AndroidViewModel(application) {
             prefsRepo.setPrayerOffset(prayer, minutes)
             PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
         }
+    }
+
+    fun setShowLocalJamaat(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setShowLocalJamaat(enabled) }
+    }
+
+    fun setLocalJamaatTime(prayer: PrayerName, minutesOfDay: Int) {
+        viewModelScope.launch { prefsRepo.setLocalJamaatTime(prayer, minutesOfDay) }
+    }
+
+    fun setDailyReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setDailyReminderEnabled(enabled)
+            PrayerAlarmScheduler.rescheduleAll(app, prefsRepo)
+        }
+    }
+
+    fun setSelectedReciterId(reciterId: String) {
+        viewModelScope.launch { prefsRepo.setSelectedReciterId(reciterId) }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {

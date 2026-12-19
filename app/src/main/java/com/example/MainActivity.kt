@@ -51,6 +51,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.assets.QuranReciter
 import com.example.data.local.ThemeMode
 import com.example.i18n.AppLanguage
 import com.example.i18n.LocalNoorStrings
@@ -73,6 +74,7 @@ import com.example.ui.screens.QuranScreen
 import com.example.ui.screens.SalahGuideScreen
 import com.example.ui.screens.SalahTrackerScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SpecialNightsScreen
 import com.example.ui.screens.SurahReaderScreen
 import com.example.ui.screens.TasbihScreen
 import com.example.ui.screens.ZakatCalculatorScreen
@@ -97,6 +99,7 @@ object NoorRoutes {
     const val ZAKAT = "zakat"
     const val TRACKER = "tracker"
     const val SETTINGS = "settings"
+    const val SPECIAL_NIGHTS = "special_nights"
 
     fun surahReader(surahNumber: Int, ayahNumber: Int = 1): String =
         "surah_reader/$surahNumber/$ayahNumber"
@@ -138,6 +141,7 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
     val downloadedSurahs by viewModel.downloadedSurahs.collectAsStateWithLifecycle()
     val downloadProgress by viewModel.downloadProgress.collectAsStateWithLifecycle()
     val locationStatus by viewModel.locationStatusMessage.collectAsStateWithLifecycle()
+    val locationUiState by viewModel.locationUiState.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -175,6 +179,19 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
             val currentRoute = navBackStack?.destination?.route
 
             fun navigateTab(route: String) {
+                if (route == NoorRoutes.HOME) {
+                    val popped = navController.popBackStack(NoorRoutes.HOME, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(NoorRoutes.HOME) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                inclusive = false
+                                saveState = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                    return
+                }
                 navController.navigate(route) {
                     popUpTo(navController.graph.findStartDestination().id) {
                         saveState = true
@@ -243,6 +260,7 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                                     dailyDua = dailyDua,
                                     asmaNames = asmaNames,
                                     todayTasbihTotal = todayTasbihTotal,
+                                    locationUiState = locationUiState,
                                     onToggleSalah = viewModel::toggleTodaySalah,
                                     onOpenPrayerTab = { navigateTab(NoorRoutes.PRAYER) },
                                     onOpenQuran = { navigateTab(NoorRoutes.QURAN) },
@@ -256,6 +274,7 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                                     onOpenNotifications = { navigateSingle(NoorRoutes.NOTIFICATIONS) },
                                     onOpenNames99 = { navigateSingle(NoorRoutes.NAMES_99) },
                                     onOpenSalahTracker = { navigateSingle(NoorRoutes.TRACKER) },
+                                    onOpenSpecialNights = { navigateSingle(NoorRoutes.SPECIAL_NIGHTS) },
                                     onRefreshNow = viewModel::refreshNow
                                 )
                             }
@@ -293,7 +312,8 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                                         viewModel.toggleFavorite("SURAH", s.number.toString(), s.englishName, isFav)
                                     },
                                     onDownloadSurah = { s ->
-                                        viewModel.audioManager.downloadSurah(s.number, s.surahAudioUrl)
+                                        val reciter = QuranReciter.fromId(prefs.selectedReciterId)
+                                        viewModel.audioManager.downloadSurah(s.number, reciter.surahAudioUrl(s.number))
                                     }
                                 )
                             }
@@ -321,7 +341,8 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                                     onOpenSalahTracker = { navigateSingle(NoorRoutes.TRACKER) },
                                     onOpenNotifications = { navigateSingle(NoorRoutes.NOTIFICATIONS) },
                                     onOpenSettings = { navigateSingle(NoorRoutes.SETTINGS) },
-                                    onOpenTasbih = { navigateSingle(NoorRoutes.TASBIH) }
+                                    onOpenTasbih = { navigateSingle(NoorRoutes.TASBIH) },
+                                    onOpenSpecialNights = { navigateSingle(NoorRoutes.SPECIAL_NIGHTS) }
                                 )
                             }
                             composable(NoorRoutes.TASBIH) {
@@ -374,12 +395,22 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                                             viewModel.toggleQuranBookmark(surah, ayah.numberInSurah, ayah.arabic, currentlyBm)
                                         },
                                         onSaveLastRead = { ayah -> viewModel.saveLastRead(surah.number, ayah) },
-                                        onPlaySurah = { viewModel.audioManager.playSurah(surah.number, title, surah.surahAudioUrl) },
-                                        onPlayAyah = { ayah -> viewModel.audioManager.playAyah(surah.number, ayah.numberInSurah, title, ayah.audioUrl) },
+                                        onPlaySurah = {
+                                            val reciter = QuranReciter.fromId(prefs.selectedReciterId)
+                                            viewModel.audioManager.playSurah(surah.number, title, reciter.surahAudioUrl(surah.number))
+                                        },
+                                        onPlayAyah = { ayah ->
+                                            val reciter = QuranReciter.fromId(prefs.selectedReciterId)
+                                            viewModel.audioManager.playAyah(surah.number, ayah.numberInSurah, title, reciter.ayahAudioUrl(ayah.globalNumber))
+                                        },
                                         onTogglePlayPause = { viewModel.audioManager.togglePlayPause() },
                                         onCycleRepeat = { viewModel.audioManager.cycleRepeatMode() },
-                                        onDownloadSurah = { viewModel.audioManager.downloadSurah(surah.number, surah.surahAudioUrl) },
-                                        onDeleteDownload = { viewModel.audioManager.deleteDownloadedSurah(surah.number) }
+                                        onDownloadSurah = {
+                                            val reciter = QuranReciter.fromId(prefs.selectedReciterId)
+                                            viewModel.audioManager.downloadSurah(surah.number, reciter.surahAudioUrl(surah.number))
+                                        },
+                                        onDeleteDownload = { viewModel.audioManager.deleteDownloadedSurah(surah.number) },
+                                        onSelectReciter = viewModel::setSelectedReciterId
                                     )
                                 } else {
                                     Column(
@@ -423,6 +454,12 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                             }
                             composable(NoorRoutes.SALAH_GUIDE) {
                                 SalahGuideScreen(
+                                    language = prefs.language,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable(NoorRoutes.SPECIAL_NIGHTS) {
+                                SpecialNightsScreen(
                                     language = prefs.language,
                                     onBack = { navController.popBackStack() }
                                 )
@@ -494,7 +531,12 @@ fun NoorAppRoot(viewModel: NoorViewModel = viewModel()) {
                                     onRefreshSync = viewModel::refreshNow,
                                     onClearDownloads = { viewModel.audioManager.clearAllDownloads() },
                                     onExportBackup = viewModel::exportBackupJson,
-                                    onImportBackup = viewModel::importBackupJson
+                                    onImportBackup = viewModel::importBackupJson,
+                                    onSetShowLocalJamaat = viewModel::setShowLocalJamaat,
+                                    onSetLocalJamaatTime = viewModel::setLocalJamaatTime,
+                                    onSetDailyReminderEnabled = viewModel::setDailyReminderEnabled,
+                                    onSetSelectedReciterId = viewModel::setSelectedReciterId,
+                                    onTestShortAzan = viewModel::testShortAzan
                                 )
                             }
                         }

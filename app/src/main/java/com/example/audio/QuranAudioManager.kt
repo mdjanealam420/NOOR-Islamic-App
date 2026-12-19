@@ -228,7 +228,7 @@ class QuranAudioManager(private val context: Context) {
                         it.copy(
                             isPlaying = false,
                             isBuffering = false,
-                            errorMessage = "Unable to stream audio. Check connection or download Surah."
+                            errorMessage = "Unable to stream audio. Check connection or try another reciter / download Surah."
                         )
                     }
                 }
