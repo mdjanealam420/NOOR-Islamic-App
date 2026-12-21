@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jade-mandazi-8bc3e8.netlify.app/sitemap.xml
